@@ -680,16 +680,15 @@ export function useAccount() {
 /**
  * Every device this account is signed in on.
  *
- * `enabled` because the list lives behind a button: fetching it on every visit to the
- * account page would record an access on this very session to answer a question nobody
- * asked.
+ * Fetched whenever the account page is open, now that the list is on it. Asking records
+ * nothing the page has not already recorded: the session's last access moves on any request
+ * it makes, `/api/me` included, and at most once an hour — see `slide` in internal/session.
  */
-export function useSessions(enabled: boolean) {
+export function useSessions() {
   const callApi = useApiCall();
   return useQuery({
     queryKey: qk.sessions,
     queryFn: ({ signal }) => callApi(getAccountSessions(), signal),
-    enabled,
   });
 }
 

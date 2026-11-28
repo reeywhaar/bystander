@@ -27,6 +27,7 @@ function account(overrides: Partial<Account> = {}): Account {
 const render = (data: Account) =>
   renderWith(<AccountPage />, {
     "GET /api/account": { body: data },
+    "GET /api/account/sessions": { body: [] },
     "POST /api/account/password": { status: 204 },
     "POST /api/account/recovery": { status: 204 },
     "POST /api/account/recovery/confirm": {
@@ -213,6 +214,7 @@ describe("AccountPage, the public name", () => {
   it("says there is none, and asks for one", async () => {
     const { transport } = renderWith(<AccountPage />, {
       "GET /api/account": { body: account() },
+      "GET /api/account/sessions": { body: [] },
       "PUT /api/account/public-name": {
         body: account({ public_name: "misha" }),
       },
@@ -248,6 +250,7 @@ describe("AccountPage, the public name", () => {
   it("warns that changing it moves every published page", async () => {
     renderWith(<AccountPage />, {
       "GET /api/account": { body: account({ public_name: "misha" }) },
+      "GET /api/account/sessions": { body: [] },
     });
 
     await userEvent.click(
@@ -266,6 +269,7 @@ describe("AccountPage, the public name", () => {
   it("gives the name up", async () => {
     const { transport } = renderWith(<AccountPage />, {
       "GET /api/account": { body: account({ public_name: "misha" }) },
+      "GET /api/account/sessions": { body: [] },
       "PUT /api/account/public-name": { body: account() },
     });
 
@@ -278,5 +282,42 @@ describe("AccountPage, the public name", () => {
           ?.body,
       ).toEqual({ name: "" }),
     );
+  });
+});
+
+describe("AccountPage, signed in devices", () => {
+  // On the page, not behind a button, and with no section of its own for signing out: this
+  // device's row is where that is done, so there is one place to look for both.
+  it("lists them on the page, this one's row the way to sign out", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    renderWith(<AccountPage />, {
+      "GET /api/account": { body: account() },
+      "GET /api/account/sessions": {
+        body: [
+          {
+            id: "se_one",
+            current: true,
+            created_at: now - 3600,
+            last_access: now - 60,
+            expires_at: now + 86400,
+            ip: "198.51.100.9",
+            user_agent: "Mozilla/5.0 (Macintosh) Safari/605.1.15",
+            device: "Safari on Mac",
+          },
+        ],
+      },
+    });
+
+    const row = (await screen.findByText("this one")).closest("li");
+    expect(row).not.toBeNull();
+    expect(
+      within(row as HTMLElement).getByRole("button", { name: "Sign out" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Review signed in devices/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Sign out" }),
+    ).not.toBeInTheDocument();
   });
 });

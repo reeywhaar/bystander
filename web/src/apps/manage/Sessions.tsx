@@ -3,7 +3,6 @@ import { useState } from "react";
 import type { Session } from "@app/api/types";
 import { Alert } from "@app/components/ui/Alert";
 import { Button } from "@app/components/ui/Button";
-import { Modal } from "@app/components/ui/Modal";
 import { Spinner } from "@app/components/ui/Spinner";
 import { exact, since, until } from "@app/lib/time";
 import {
@@ -13,30 +12,25 @@ import {
 } from "@app/queries/hooks";
 
 /**
- * Every device this account is signed in on, and the way to end any of them.
+ * Every device this account is signed in on, and the way to end any of them — this one
+ * included, which is how somebody signs out.
  *
- * Behind a button rather than on the page, because the list is only interesting when
- * somebody has a reason to be suspicious — and fetching it on every visit would record an
- * access on this very session to answer a question nobody had asked.
+ * On the page rather than behind a button. It was a dialog once, with signing out in a
+ * section of its own below it, and that was two places for one question: where am I signed
+ * in, and which of them should stop. Signing out here is one row of the answer.
  *
  * What each row says is descriptive and none of it is proof. An address is whatever the
  * proxy in front reported and belongs to a network rather than to a person; a browser's
  * name for itself is a sentence it chose. That is enough, because the only question here is
  * "do I recognise this", and the person reading is a better judge of that than any check.
  */
-export function SessionsDialog({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
-  const sessions = useSessions(open);
+export function Sessions() {
+  const sessions = useSessions();
   const revoke = useRevokeSession();
   const revokeOthers = useRevokeOtherSessions();
   // The row awaiting a second press. Ending a session is not undoable and the button is
-  // one of several in a list, so it asks — inline, on the row itself, rather than by
-  // stacking a second dialog on this one to ask about a thing already named on screen.
+  // one of several in a list, so it asks — inline, on the row itself, where the thing it is
+  // asking about is already named.
   const [confirming, setConfirming] = useState<string | null>(null);
 
   const listed = sessions.data ?? [];
@@ -49,37 +43,23 @@ export function SessionsDialog({
     if (session.current) {
       // The session this tab was reading with is gone. A whole-document navigation rather
       // than a route change: "/" is served differently to somebody with a cookie and
-      // somebody without, and only the server can decide which of the two this now is.
+      // somebody without — the landing page, for somebody who has just left — and only the
+      // server can decide which of the two this now is.
       window.location.assign("/");
     }
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Where you are signed in"
-      wide
-      flush
-      footer={
-        <div className="flex flex-wrap items-center gap-3">
-          <Button variant="ghost" onClick={onClose}>
-            Close
-          </Button>
-          {others > 0 ? (
-            <Button
-              variant="danger"
-              disabled={revokeOthers.isPending}
-              onClick={() => revokeOthers.mutate()}
-            >
-              {revokeOthers.isPending
-                ? "Signing out…"
-                : `Sign out the other ${others === 1 ? "one" : others}`}
-            </Button>
-          ) : null}
-        </div>
-      }
-    >
+    <section className="flex flex-col gap-3 border-t border-rule pt-8">
+      <h2 className="font-serif text-xl text-ink">Signed in devices</h2>
+      <p className="max-w-prose text-sm text-ink-muted">
+        Every browser holding a session for this account, where it was last used
+        from and when. Signing one out ends it there; signing out this one signs
+        you out. Anything you do not recognise is worth changing your password
+        over too, since ending a session does not stop somebody who knows it
+        from starting another.
+      </p>
+
       {error ? <Alert>{error.message}</Alert> : null}
 
       {sessions.isPending ? (
@@ -125,9 +105,9 @@ export function SessionsDialog({
                     on the right therefore cut the only word worth reading, and did it to
                     every row identically.
 
-                    No `title` any more: a tooltip was standing in for text that could not be
-                    reached, and it can be reached now. A hundred and twenty characters in a
-                    tooltip was never a good way to read them anyway. */}
+                    No `title`: a tooltip would be standing in for text that can be reached,
+                    and a hundred and twenty characters in a tooltip was never a good way to
+                    read them anyway. */}
                 {session.user_agent ? (
                   <p
                     className="mt-0.5 overflow-x-auto font-mono text-[0.6875rem]
@@ -179,6 +159,20 @@ export function SessionsDialog({
           ))}
         </ul>
       )}
-    </Modal>
+
+      {others > 0 ? (
+        <div>
+          <Button
+            variant="danger"
+            disabled={revokeOthers.isPending}
+            onClick={() => revokeOthers.mutate()}
+          >
+            {revokeOthers.isPending
+              ? "Signing out…"
+              : `Sign out the other ${others === 1 ? "one" : others}`}
+          </Button>
+        </div>
+      ) : null}
+    </section>
   );
 }

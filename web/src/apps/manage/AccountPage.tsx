@@ -1,7 +1,5 @@
 import { useState } from "react";
 
-import { postLogout } from "@app/api/actions/auth";
-import { useApiCall } from "@app/api/provider";
 import { Alert } from "@app/components/ui/Alert";
 import { Button, buttonClasses } from "@app/components/ui/Button";
 import { Spinner } from "@app/components/ui/Spinner";
@@ -16,14 +14,15 @@ import { PasswordDialog } from "@app/apps/manage/PasswordDialog";
 import { PublicNameDialog } from "@app/apps/manage/PublicNameDialog";
 import { DeleteAccountDialog } from "@app/apps/manage/DeleteAccountDialog";
 import { RecoveryDialog } from "@app/apps/manage/RecoveryDialog";
-import { SessionsDialog } from "@app/apps/manage/SessionsDialog";
+import { Sessions } from "@app/apps/manage/Sessions";
 
 /**
  * The account itself: who you are, how you get back in, and the way out.
  *
  * Signing out lives here rather than in the masthead. It was one slip away from being
  * pressed by somebody aiming at the link beside it, and in exchange for that risk it told
- * nobody anything — a page you go to is the right home for a thing you do once.
+ * nobody anything — a page you go to is the right home for a thing you do once. It is a row
+ * of the list of signed in devices, this device's own.
  */
 export function AccountPage() {
   const account = useAccount();
@@ -32,37 +31,18 @@ export function AccountPage() {
   // Whether the naming dialog is up. The same dialog publishing will open when somebody
   // has no name yet, so the question is asked the same way in both places.
   const [naming, setNaming] = useState(false);
-  const callApi = useApiCall();
 
-  const [signingOut, setSigningOut] = useState(false);
   // Whether the password dialog is up, and whether it changed anything last time. The second
   // outlives the dialog on purpose: the confirmation belongs on the page somebody is left
   // looking at, not in a box that closes on the same press.
   const [changing, setChanging] = useState(false);
   const [changed, setChanged] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [proving, setProving] = useState(false);
 
   if (account.isPending) return <Spinner />;
   if (account.error) throw account.error;
   const me = account.data;
-
-  async function signOut() {
-    setSigningOut(true);
-    try {
-      await callApi(postLogout());
-    } finally {
-      // Whatever the server said, the cookie is gone or was never valid. Sending them
-      // somewhere either way beats leaving them on a page that cannot load.
-      //
-      // To "/" rather than to "/login", because "/" is now two pages and the one a person
-      // without a session gets is the landing page — which is a better thing to hand somebody
-      // who has just left than a form asking them to come back. A whole-document navigation,
-      // so the server decides which shell that is with the cookie already cleared.
-      window.location.href = "/";
-    }
-  }
 
   return (
     <div className="flex flex-col gap-10">
@@ -244,38 +224,7 @@ export function AccountPage() {
         </div>
       </section>
 
-      <section className="flex flex-col gap-3 border-t border-rule pt-8">
-        <h2 className="font-serif text-xl text-ink">Signed in devices</h2>
-        <p className="max-w-prose text-sm text-ink-muted">
-          Every browser holding a session for this account, where it was last
-          used from and when. Anything you do not recognise can be signed out
-          from here — though a password you did not choose to change is worth
-          changing too, since ending a session does not stop somebody who knows
-          it from starting another.
-        </p>
-        <div>
-          <Button onClick={() => setReviewing(true)}>
-            Review signed in devices
-          </Button>
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-3 border-t border-rule pt-8">
-        <h2 className="font-serif text-xl text-ink">Sign out</h2>
-        <p className="max-w-prose text-sm text-ink-muted">
-          Ends this session only. Anywhere else you are signed in stays that
-          way.
-        </p>
-        <div>
-          <Button
-            variant="danger"
-            disabled={signingOut}
-            onClick={() => void signOut()}
-          >
-            {signingOut ? "Signing out…" : "Sign out"}
-          </Button>
-        </div>
-      </section>
+      <Sessions />
 
       <section className="flex flex-col gap-3 border-t border-rule pt-8">
         <h2 className="font-serif text-xl text-ink">Delete your account</h2>
@@ -323,8 +272,6 @@ export function AccountPage() {
           if (saved) setChanged(true);
         }}
       />
-
-      <SessionsDialog open={reviewing} onClose={() => setReviewing(false)} />
 
       {leaving ? (
         <DeleteAccountDialog open onClose={() => setLeaving(false)} />

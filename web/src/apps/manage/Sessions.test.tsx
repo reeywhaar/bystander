@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Session } from "@app/api/types";
 import { renderWith } from "@app/test/harness";
 
-import { SessionsDialog } from "@app/apps/manage/SessionsDialog";
+import { Sessions } from "@app/apps/manage/Sessions";
 
 const NOW = Math.floor(Date.now() / 1000);
 
@@ -33,8 +33,8 @@ function count(
     .length;
 }
 
-function open(sessions: Session[], onClose = () => {}) {
-  return renderWith(<SessionsDialog open onClose={onClose} />, {
+function open(sessions: Session[]) {
+  return renderWith(<Sessions />, {
     "GET /api/account/sessions": { body: sessions },
     "DELETE /api/account/sessions": { status: 204 },
     "DELETE /api/account/sessions/se_one": { status: 204 },
@@ -42,7 +42,7 @@ function open(sessions: Session[], onClose = () => {}) {
   });
 }
 
-describe("SessionsDialog", () => {
+describe("Sessions", () => {
   // The summary is a guess at a string built out of thirty years of compatibility lies, so
   // the string it was guessed from stays on the row. Recognising a session is the whole job.
   it("shows the browser, the address and the raw agent", async () => {
@@ -61,8 +61,8 @@ describe("SessionsDialog", () => {
    * Every one of them opens "Mozilla/5.0 (Macintosh; …) Gecko/…" — thirty years of browsers
    * pretending to be each other — and the part naming the browser comes last. An ellipsis on
    * the right cut the only word worth reading, and cut it identically on every row. Measured
-   * in Chromium at the dialog's real width: a Chrome agent is 735px in a 496px box, so 239px
-   * of it, ending in "Chrome/141.0.0.0", had nowhere to go.
+   * in Chromium when this list was a dialog: a Chrome agent is 735px in a 496px box, so 239px
+   * of it, ending in "Chrome/141.0.0.0", had nowhere to go. A phone is narrower still.
    *
    * The classes rather than the geometry, because jsdom does no layout — there is no
    * scrollWidth here to compare. What is asserted is that the line can scroll and does not
@@ -165,16 +165,5 @@ describe("SessionsDialog", () => {
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/"));
     vi.unstubAllGlobals();
-  });
-
-  // Nothing is recorded to answer a question nobody asked: the list is fetched only while
-  // its dialog is open, and opening it is what somebody with a reason does.
-  it("asks for nothing while it is closed", () => {
-    const { transport } = renderWith(
-      <SessionsDialog open={false} onClose={() => {}} />,
-      { "GET /api/account/sessions": { body: [] } },
-    );
-
-    expect(count(transport, "GET", "/api/account/sessions")).toBe(0);
   });
 });
