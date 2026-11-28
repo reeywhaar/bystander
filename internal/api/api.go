@@ -135,6 +135,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.Handle("GET /api/pages", s.requireSession(s.listPages))
 	mux.Handle("POST /api/pages", s.requireSession(s.createPage))
+	mux.Handle("PUT /api/pages/order", s.requireSession(s.arrangePages))
 	mux.Handle("GET /api/pages/{id}", s.requireSession(s.getPage))
 	mux.Handle("PATCH /api/pages/{id}", s.requireSession(s.patchPage))
 	mux.Handle("DELETE /api/pages/{id}", s.requireSession(s.deletePage))

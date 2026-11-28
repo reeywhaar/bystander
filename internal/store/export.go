@@ -214,7 +214,8 @@ func (s *Store) subscriptionTagNames(ctx context.Context, principalID string) (m
 	return out, rows.Err()
 }
 
-// ExportPages is somebody's front pages and what each draws from.
+// ExportPages is somebody's front pages and what each draws from, in the order of their tabs —
+// the order is part of what they arranged, and the list's own order is the way to say it.
 func (s *Store) ExportPages(ctx context.Context, principalID string) ([]ExportedPage, error) {
 	tags, err := s.pageTagNames(ctx, principalID)
 	if err != nil {
@@ -229,7 +230,7 @@ func (s *Store) ExportPages(ctx context.Context, principalID string) ([]Exported
 		`SELECT id, name, slug, is_main, is_saved, edition_interval, edition_size, max_article_age,
 		        published, publish_slug, indexable, created_at
 		   FROM pages WHERE principal_id = ?
-		  ORDER BY is_main DESC, created_at`,
+		  ORDER BY is_main DESC, position IS NULL, position, created_at, id`,
 		principalID)
 	if err != nil {
 		return nil, fmt.Errorf("export pages: %w", err)

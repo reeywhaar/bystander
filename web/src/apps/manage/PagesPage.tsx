@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { ApiError } from "@app/api/error";
 import type { Page } from "@app/api/types";
+import { useArrange } from "@app/apps/manage/arrange";
 import { PageDialog } from "@app/apps/manage/PageDialog";
 import { PublicNameDialog } from "@app/apps/manage/PublicNameDialog";
 import { PublishDialog } from "@app/apps/manage/PublishDialog";
@@ -18,6 +19,7 @@ import {
 import { until } from "@app/lib/time";
 import {
   useAccount,
+  useArrangePages,
   useDeletePage,
   usePages,
   usePublishPage,
@@ -28,6 +30,29 @@ import {
 /** Where a page is read, which is also how it is addressed everywhere else. */
 function addressOf(page: Page): string {
   return page.is_main ? "/" : `/f/${page.slug}`;
+}
+
+/**
+ * The line where a dragged tab will land, on the edge of the tab it lands beside.
+ *
+ * Drawn on that tab rather than put between the two, because an element in the row would take
+ * room and push the tabs along — the strip moving under the pointer, which is what the line is
+ * there instead of. Centred in the gap: the tabs are half a rem apart, so five pixels out.
+ *
+ * Written out whole, because Tailwind only generates a class it can find spelled in the source.
+ */
+const DROP = {
+  before:
+    "before:absolute before:inset-y-0.5 before:-left-[5px] before:w-0.5 before:rounded-full before:bg-accent before:content-['']",
+  after:
+    "after:absolute after:inset-y-0.5 after:-right-[5px] after:w-0.5 after:rounded-full after:bg-accent after:content-['']",
+};
+
+/** A tab in the strip of pages, the one being looked at tinted. */
+function tabClasses(selected: boolean): string {
+  return `rounded-md px-3 py-1.5 text-sm ${
+    selected ? "bg-accent/10 text-accent" : "text-ink-muted hover:text-ink"
+  }`;
 }
 
 export function PagesPage() {
@@ -49,6 +74,19 @@ export function PagesPage() {
   const all = pages.data ?? [];
   // The main page until somebody chooses otherwise, and back to it if the chosen one goes.
   const current = all.find((page) => page.id === selected) ?? all[0];
+
+  // Every tab but the main one can be moved. The main page is the page at /, and the first tab
+  // is where somebody looks for it — so it is not offered as something to drag.
+  const arrangePages = useArrangePages();
+  const arrange = useArrange(
+    all.filter((page) => !page.is_main).map((page) => page.id),
+    (order) => arrangePages.mutate(order),
+  );
+  const byId = new Map(all.map((page) => [page.id, page]));
+  const strip = [
+    ...all.filter((page) => page.is_main),
+    ...arrange.order.flatMap((id) => byId.get(id) ?? []),
+  ];
 
   useEffect(() => {
     if (current && current.id !== selected) setSelected(current.id);
@@ -79,24 +117,51 @@ export function PagesPage() {
             this is not a chooser, so it stays. */}
         {all.length > 1 ? (
           <nav
+            ref={arrange.strip}
             aria-label="Your front pages"
             className="flex flex-wrap items-center gap-2"
           >
-            {all.map((page) => (
-              <button
-                key={page.id}
-                type="button"
-                onClick={() => setSelected(page.id)}
-                aria-current={page.id === current.id ? "page" : undefined}
-                className={`rounded-md px-3 py-1.5 text-sm ${
-                  page.id === current.id
-                    ? "bg-accent/10 text-accent"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                {page.name}
-              </button>
-            ))}
+            {strip.map((page) =>
+              page.is_main ? (
+                <button
+                  key={page.id}
+                  type="button"
+                  onClick={() => setSelected(page.id)}
+                  aria-current={page.id === current.id ? "page" : undefined}
+                  className={tabClasses(page.id === current.id)}
+                >
+                  {page.name}
+                </button>
+              ) : (
+                <button
+                  key={page.id}
+                  type="button"
+                  onClick={() => setSelected(page.id)}
+                  aria-current={page.id === current.id ? "page" : undefined}
+                  aria-describedby="arrange-hint"
+                  {...arrange.handle(page.id)}
+                  data-drop={
+                    arrange.drop?.id === page.id ? arrange.drop.side : undefined
+                  }
+                  // Not selectable and no callout, because holding a tab is how a finger picks
+                  // it up — and the phone's own answer to holding a word is to select it.
+                  className={`relative ${tabClasses(page.id === current.id)} select-none [-webkit-touch-callout:none] ${
+                    arrange.moving === page.id
+                      ? "cursor-grabbing opacity-60 ring-1 ring-rule"
+                      : ""
+                  } ${
+                    arrange.drop?.id === page.id ? DROP[arrange.drop.side] : ""
+                  }`}
+                >
+                  {page.name}
+                </button>
+              ),
+            )}
+            {/* For somebody who cannot drag, said where the tab is rather than in a tooltip
+                that only a pointer would find. */}
+            <span id="arrange-hint" className="sr-only">
+              Drag to move it, or press Alt and an arrow key.
+            </span>
           </nav>
         ) : null}
 
@@ -196,6 +261,7 @@ export function PagesPage() {
       </header>
 
       {remove.error ? <Alert>{remove.error.message}</Alert> : null}
+      {arrangePages.error ? <Alert>{arrangePages.error.message}</Alert> : null}
 
       <PageControls page={current} />
 

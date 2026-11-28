@@ -128,15 +128,17 @@ func MainPageID(principalID string) string { return ids.Page + principalID }
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
-// Pages are one person's pages, main first and then oldest first.
+// Pages are one person's pages, main first and then in the order they arranged them.
 //
-// Main first because it is the first tab and cannot be moved. The rest by age, so a page does
-// not jump around the strip when it is renamed.
+// Main first because it is the first tab and cannot be moved. Then the pages somebody has put in
+// an order, in it, and then any they have not — oldest first, so a page does not jump around the
+// strip when it is renamed, and one made after the last arranging lands at the end. See
+// [Store.ArrangePages].
 func (s *Store) Pages(ctx context.Context, principalID string) ([]*Page, error) {
 	rows, err := s.main.QueryContext(ctx,
 		`SELECT `+pageColumns+`
 		   FROM pages WHERE principal_id = ?
-		  ORDER BY is_main DESC, created_at, id`, principalID)
+		  ORDER BY is_main DESC, position IS NULL, position, created_at, id`, principalID)
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +153,77 @@ func (s *Store) Pages(ctx context.Context, principalID string) ([]*Page, error) 
 		out = append(out, page)
 	}
 	return out, rows.Err()
+}
+
+// ArrangePages puts a person's pages in the order given, which is the order of the tabs after
+// the main page.
+//
+// The whole order rather than one move, because that is what somebody arranged: a drag is a
+// new order of the strip, and sending the order makes a repeated request harmless, which "move
+// this one to third" is not.
+//
+// Every page but the main one, each once. The main page is refused rather than skipped, since
+// asking for it anywhere is asking for something that cannot happen. A list missing a page, or
+// naming one that is gone, is a strip arranged in another tab before this one caught up — a
+// conflict, so the interface fetches the pages again rather than storing an order nobody saw.
+func (s *Store) ArrangePages(ctx context.Context, principalID string, order []string) error {
+	tx, err := s.main.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	rows, err := tx.QueryContext(ctx,
+		`SELECT id, is_main FROM pages WHERE principal_id = ?`, principalID)
+	if err != nil {
+		return err
+	}
+	others := map[string]bool{}
+	mainID := ""
+	for rows.Next() {
+		var (
+			id     string
+			isMain bool
+		)
+		if err := rows.Scan(&id, &isMain); err != nil {
+			rows.Close()
+			return err
+		}
+		if isMain {
+			mainID = id
+		} else {
+			others[id] = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	seen := map[string]bool{}
+	for _, id := range order {
+		if id == mainID {
+			return Invalid("the main page is always the first tab")
+		}
+		if !others[id] {
+			return Conflict("no page %s among yours; your pages have changed since this order was made", id)
+		}
+		if seen[id] {
+			return Invalid("page %s is in the order twice", id)
+		}
+		seen[id] = true
+	}
+	if len(seen) != len(others) {
+		return Conflict("the order leaves out a page; your pages have changed since it was made")
+	}
+
+	for i, id := range order {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE pages SET position = ? WHERE id = ?`, i+1, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // PageByID returns one page, with the lists its filters read.

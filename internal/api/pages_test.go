@@ -326,3 +326,33 @@ func TestChangingTheCadenceLeavesThePageAlone(t *testing.T) {
 		t.Error("changing the cadence composed a new page over the one being read")
 	}
 }
+
+// The strip is arranged in one request, and the answer is the strip in its new order — the same
+// body as the list, so the interface draws from it rather than asking again.
+func TestPagesAreArrangedInOneRequest(t *testing.T) {
+	h := newHarness(t)
+	h.signIn(store.RoleUser, "alice")
+
+	var comics, tech pageBody
+	h.expect(h.do(http.MethodPost, "/api/pages",
+		map[string]any{"name": "Comics", "slug": "comics"}), http.StatusCreated, &comics)
+	h.expect(h.do(http.MethodPost, "/api/pages",
+		map[string]any{"name": "Tech", "slug": "tech"}), http.StatusCreated, &tech)
+
+	for _, order := range [][]string{{tech.ID, comics.ID}, {comics.ID, tech.ID}} {
+		var answered, listed []pageBody
+		h.expect(h.do(http.MethodPut, "/api/pages/order", map[string]any{"ids": order}),
+			http.StatusOK, &answered)
+		h.expect(h.do(http.MethodGet, "/api/pages", nil), http.StatusOK, &listed)
+
+		for _, pages := range [][]pageBody{answered, listed} {
+			if len(pages) != 3 || !pages[0].IsMain || pages[1].ID != order[0] || pages[2].ID != order[1] {
+				t.Errorf("pages = %+v, want the main page and then %v", pages, order)
+			}
+		}
+	}
+
+	// An order that is not of the pages there are now is refused, and says so.
+	h.expect(h.do(http.MethodPut, "/api/pages/order",
+		map[string]any{"ids": []string{tech.ID}}), http.StatusConflict, nil)
+}

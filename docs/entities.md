@@ -369,6 +369,7 @@ CREATE TABLE pages (
   publish_slug     TEXT    NOT NULL DEFAULT '',            -- the address, kept after a take-down
   published        INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0, 1)),
   indexable        INTEGER NOT NULL DEFAULT 0 CHECK (indexable IN (0, 1)),
+  position         INTEGER,                                 -- the tab's place; NULL until arranged
   UNIQUE (principal_id, slug)
 ) STRICT;
 CREATE UNIQUE INDEX pages_main ON pages(principal_id) WHERE is_main = 1;
@@ -394,6 +395,12 @@ save, and drawing from `saved` below rather than from feeds — so it refuses a 
 deleted. Deleting it keeps what was saved, and the next save makes it again. It is not counted
 against `MaxPages`: nobody asked for it by name, and refusing a save because somebody already
 keeps twenty pages would be refusing the wrong thing.
+
+`position` is where somebody put the page in the strip of tabs, and NULL until they have put it
+anywhere. The strip is the Front Page, then the pages with a position in that order, then the
+rest oldest first — the order every page had before there was a column for it, so adding it moved
+nothing, and a page made after an arranging lands at the end without the code that makes pages
+knowing there is an order. The Front Page is first whatever its own position says.
 
 `max_article_age` sits over the top of each feed's own window and the tighter of the two wins.
 The feed's window says how long that publisher stays worth reading; a page's says how current

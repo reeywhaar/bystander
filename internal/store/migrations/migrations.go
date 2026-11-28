@@ -88,6 +88,7 @@ var Main = []Migration{
 	mainProxies,
 	mainSaved,
 	mainSavedRead,
+	mainPageOrder,
 }
 
 // Derived owns what the machine produced. Everything here is reconstructible from main.db

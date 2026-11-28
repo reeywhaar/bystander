@@ -294,6 +294,7 @@ GET    /api/pages                        [{id, name, slug, is_main, is_saved,
                                            include_feed_ids, exclude_feed_ids,
                                            publish_slug, published, indexable}]
 POST   /api/pages                        {name, slug} → the page
+PUT    /api/pages/order                  {ids} → the pages, in their new order
 GET    /api/pages/{ref}                  ref is an id or a slug
 PATCH  /api/pages/{id}                   every field above, all optional
 DELETE /api/pages/{id}
@@ -311,6 +312,13 @@ business either way.
 The main page — the **Front Page**, at `/` with an empty slug — refuses `name` and `slug` with
 `400`, and refuses `DELETE`. The interface shows no inputs for either rather than inputs that
 fail.
+
+The list is in the order of the tabs: the Front Page, then the pages somebody arranged, then any
+they have not, oldest first. `PUT /api/pages/order` arranges them, and takes **every page but the
+Front Page, each once** — the whole order rather than one move, so sending it twice is harmless.
+Naming the Front Page is a `400`, since it is the first tab whatever is asked. Leaving a page out
+or naming one that is gone is a `409`: that is an order made before the pages changed in another
+tab, and storing it would arrange a strip nobody saw.
 
 The page of saved articles — `is_saved`, made by the first save — draws from what was saved
 rather than from feeds, so it refuses any of the four lists and a `max_article_age` with `400`.

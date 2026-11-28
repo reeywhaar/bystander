@@ -75,7 +75,27 @@ func orEmpty(ids []string) []string {
 	return ids
 }
 
-// listPages is the tab strip: every page this person has, main first.
+// arrangePagesRequest is the order of the tabs after the main page: every other page, once.
+type arrangePagesRequest struct {
+	IDs []string `json:"ids"`
+}
+
+// arrangePages puts the pages in a new order and answers with them in it — the same body as the
+// list, so the strip that was dragged can be drawn from the answer without asking again.
+func (s *Server) arrangePages(w http.ResponseWriter, r *http.Request) {
+	var body arrangePagesRequest
+	if !decode(w, r, &body) {
+		return
+	}
+	if err := s.store.ArrangePages(r.Context(), principalOf(r).ID, body.IDs); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.listPages(w, r)
+}
+
+// listPages is the tab strip: every page this person has, main first and the rest in the order
+// they arranged them.
 func (s *Server) listPages(w http.ResponseWriter, r *http.Request) {
 	pages, err := s.store.Pages(r.Context(), principalOf(r).ID)
 	if err != nil {

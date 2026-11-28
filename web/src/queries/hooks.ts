@@ -95,6 +95,7 @@ import {
   patchPage,
   postPage,
   putPagePublish,
+  putPagesOrder,
   type PageChanges,
 } from "@app/api/actions/pages";
 import { qk } from "@app/queries/keys";
@@ -631,6 +632,44 @@ export function useCreatePage() {
       callApi(postPage(page)),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: qk.pages });
+    },
+  });
+}
+
+/**
+ * Puts the pages after the main one in a new order: every one of them, in the order of the tabs.
+ *
+ * Written into the strip before the server answers. The strip is what was dragged, and a tab
+ * that springs back to where it was for the length of a round trip and then jumps to where it
+ * was put reads as a drag that failed and then changed its mind. The answer is the pages in
+ * their new order and replaces the guess; a refusal puts the old order back and asks again,
+ * since the likeliest one is a strip changed in another tab.
+ */
+export function useArrangePages() {
+  const callApi = useApiCall();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => callApi(putPagesOrder(ids)),
+    onMutate: async (ids) => {
+      // Stop an in-flight refetch from landing on top of the new order.
+      await client.cancelQueries({ queryKey: qk.pages, exact: true });
+      const previous = client.getQueryData<Page[]>(qk.pages);
+      if (previous) {
+        const byId = new Map(previous.map((page) => [page.id, page]));
+        client.setQueryData<Page[]>(qk.pages, [
+          ...previous.filter((page) => page.is_main),
+          ...ids.flatMap((id) => byId.get(id) ?? []),
+          ...previous.filter((page) => !page.is_main && !ids.includes(page.id)),
+        ]);
+      }
+      return { previous };
+    },
+    onError: (_error, _ids, context) => {
+      if (context?.previous) client.setQueryData(qk.pages, context.previous);
+      void client.invalidateQueries({ queryKey: qk.pages, exact: true });
+    },
+    onSuccess: (pages) => {
+      client.setQueryData(qk.pages, pages);
     },
   });
 }

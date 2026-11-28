@@ -24,6 +24,16 @@ export function postPage(page: {
 }
 
 /**
+ * `PUT /api/pages/order` — every page but the main one, in the order of the tabs after it.
+ * Answers with the pages in their new order.
+ */
+export function putPagesOrder(ids: string[]): ApiAction<Page[]> {
+  return createApiAction((d) =>
+    d.call({ method: "PUT", path: "/api/pages/order", body: { ids } }),
+  );
+}
+
+/**
  * What a change to a page can say.
  *
  * Every field optional, and an absent one means "leave it alone" — including the lists, where
