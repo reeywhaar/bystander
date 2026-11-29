@@ -10,16 +10,15 @@ import {
 import { lockScroll } from "@app/components/ui/scrollLock";
 
 /**
- * The dialog a piece of the tree is inside, if it is inside one.
+ * The part that scrolls of the dialog a piece of the tree is inside, if it is inside one.
  *
  * Only so that a dialog opened from within another dialog can hold that one still — see the
- * effect below. A ref rather than the element, because the provider is the dialog itself and
- * its element does not exist until after the first render; by the time a child's effect runs
- * and reads `.current`, it does.
+ * effect below. The body rather than the `<dialog>`, because the body is what scrolls; the
+ * dialog around it holds still with its footer. A ref rather than the element, because the
+ * provider renders it and it does not exist until after the first render; by the time a
+ * child's effect runs and reads `.current`, it does.
  */
-const DialogContext = createContext<RefObject<HTMLDialogElement | null> | null>(
-  null,
-);
+const DialogContext = createContext<RefObject<HTMLElement | null> | null>(null);
 
 /**
  * A modal dialog, on the native `<dialog>` element.
@@ -91,6 +90,7 @@ export function Modal({
   footer?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const parent = useContext(DialogContext);
   // Where the press started. A click on the backdrop targets the <dialog> itself, but so
   // does one that began on the text inside and finished outside it — which is what
@@ -169,13 +169,9 @@ export function Modal({
       // `inset: 0; margin: auto`, and Tailwind's preflight resets `margin: 0` on every
       // element — which leaves only the inset, and drops the dialog in the top-left corner.
       //
-      // `max-h` and the scroll are for the picker: a site can name a dozen feeds, and a
-      // list that runs off the bottom of the screen has no way back.
-      // `overscroll-contain` stops a scroll that has reached the end of this dialog carrying
-      // on into whatever is behind it. Holding the page still already covers that for a
-      // wheel; this is for touch, where `overflow: hidden` on the body is not reliably
-      // enough on its own and the gesture becomes a rubber-band or a pull-to-refresh.
-      className={`m-auto max-h-[85dvh] overflow-y-auto overscroll-contain rounded-md
+      // No height or scroll of its own: those are on the column inside, so that the body
+      // scrolls and the footer does not. See below.
+      className={`m-auto rounded-md
         border border-rule p-0 text-ink backdrop:bg-black/50 ${
           onPaper ? "bg-paper" : "bg-paper-raised"
         } ${
@@ -185,34 +181,53 @@ export function Modal({
         }`}
     >
       {open ? (
-        <DialogContext.Provider value={ref}>
+        <DialogContext.Provider value={body}>
           {/*
             The footer is a sibling of the body rather than its last child, so that the two
-            can differ — in colour, and in how much room sits above the rule. As a child it
-            inherited the body's background and its gap, and `flush` had to be a negative
-            margin cancelling that gap from inside it.
+            can differ — in colour, in how much room sits above the rule, and in whether they
+            scroll. As a child it inherited the body's background and its gap, and `flush` had
+            to be a negative margin cancelling that gap from inside it.
+
+            The body scrolls and the footer stays put. The whole dialog used to scroll, which
+            meant a long body — a page's feeds, a site that names a dozen of them — carried
+            Save off the bottom of the screen with it, and the one thing the dialog was for
+            had to be scrolled to. A column with a ceiling, the body taking what is left of
+            it, keeps the buttons on screen however long the rest is.
+
+            `max-h` because a list that runs off the bottom of the screen has no way back.
+            `min-h-0` because a flex child will otherwise not shrink below its content, and
+            would push the footer out exactly as before. `overscroll-contain` stops a scroll
+            that has reached the end of the body carrying on into whatever is behind it —
+            holding the page still covers that for a wheel; this is for touch, where
+            `overflow: hidden` on the page is not reliably enough on its own and the gesture
+            becomes a rubber-band or a pull-to-refresh.
           */}
-          <div className={`flex flex-col gap-4 px-5 pt-5 ${bodyBottom}`}>
-            {/*
+          <div className="flex max-h-[85dvh] flex-col">
+            <div
+              ref={body}
+              className={`flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-5 ${bodyBottom}`}
+            >
+              {/*
               Sized and weighted like a heading, because it is one. At twenty pixels regular
               it was lighter than anything bold underneath it, which in a dialog listing
               articles put the feed's own name below its own samples in the hierarchy. Weight
               alone did not settle it — twenty semibold against nineteen bold is two things
               the same size arguing. The step up in size is what makes it read as a title.
             */}
-            <h2 className="font-serif text-2xl font-semibold text-ink">
-              {title}
-            </h2>
-            {children}
-          </div>
-          {footer ? (
-            // Always raised, whatever the body is set on. On an ordinary dialog that is the
-            // same colour and changes nothing; under a body on paper it is what makes the
-            // buttons read as a bar rather than as the end of the reading.
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-rule bg-paper-raised px-5 pt-4 pb-5">
-              {footer}
+              <h2 className="font-serif text-2xl font-semibold text-ink">
+                {title}
+              </h2>
+              {children}
             </div>
-          ) : null}
+            {footer ? (
+              // Always raised, whatever the body is set on. On an ordinary dialog that is the
+              // same colour and changes nothing; under a body on paper it is what makes the
+              // buttons read as a bar rather than as the end of the reading.
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-rule bg-paper-raised px-5 pt-4 pb-5">
+                {footer}
+              </div>
+            ) : null}
+          </div>
         </DialogContext.Provider>
       ) : null}
     </dialog>

@@ -49,6 +49,26 @@ describe("Modal", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  // The body scrolls and the footer does not, so a long body never carries the buttons off
+  // the bottom of the screen. Classes rather than geometry: jsdom does no layout.
+  it("keeps the footer out of what scrolls", () => {
+    render(
+      <Modal
+        open
+        onClose={vi.fn()}
+        title="A dialog"
+        footer={<button type="button">Save</button>}
+      >
+        <p>inside</p>
+      </Modal>,
+    );
+    const body = screen.getByText("inside").parentElement;
+    expect(body?.className).toContain("overflow-y-auto");
+    expect(
+      screen.getByRole("button", { name: "Save" }).closest(".overflow-y-auto"),
+    ).toBeNull();
+  });
+
   it("closes on escape", () => {
     const { dialog, onClose } = open();
 
@@ -123,8 +143,11 @@ describe("Modal", () => {
           </Modal>
         </Modal>,
       );
-      const outer = container.querySelector("dialog");
-      if (!outer) throw new Error("no dialog rendered");
+      // The outer dialog's body, which is what scrolls — the dialog itself holds still with
+      // its footer.
+      expect(container.querySelector("dialog")).not.toBeNull();
+      const outer = screen.getByText("outer").parentElement;
+      if (!outer) throw new Error("no body rendered");
       expect(outer.style.overflow).toBe("");
 
       rerender(
