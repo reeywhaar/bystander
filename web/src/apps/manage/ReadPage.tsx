@@ -53,7 +53,9 @@ export function ReadPage() {
                   href={article.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-serif text-base text-ink hover:underline underline-offset-4"
+                  // `wrap-anywhere`: an article with no title is titled by its address, which
+                  // is one word wider than a phone and would push the page sideways.
+                  className="font-serif text-base wrap-anywhere text-ink hover:underline underline-offset-4"
                 >
                   {article.title}
                 </a>

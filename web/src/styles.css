@@ -615,6 +615,12 @@ body {
        a last line carrying one word, which is the single thing that most makes a headline
        look untended. */
     text-wrap: balance;
+    /* Broken anywhere when a word will not fit. An article with no title is titled by its
+       address — a note on somebody's site often is — and "https://dbushell.com/notes/…" is
+       one word wider than a phone. Unbroken, it ran off the card and took the whole page
+       sideways with it. `anywhere` rather than `break-word` because only `anywhere` stops
+       the long word counting towards how wide the card has to be. */
+    overflow-wrap: anywhere;
   }
 
   .slot-lead .headline {
@@ -842,6 +848,9 @@ body {
     font-size: max(var(--prose-floor), var(--prose-size));
     /* Unitless, so it follows the size rather than being set against one of them. */
     line-height: 1.55;
+    /* For the same reason as the headline: a summary can carry an address spelled out, and
+       one unbreakable word is enough to push the page wider than the screen. */
+    overflow-wrap: anywhere;
   }
 
   /*
