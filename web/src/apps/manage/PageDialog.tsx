@@ -5,6 +5,7 @@ import { Alert } from "@app/components/ui/Alert";
 import { Button } from "@app/components/ui/Button";
 import { Field } from "@app/components/ui/Field";
 import { Modal } from "@app/components/ui/Modal";
+import { Segmented } from "@app/components/ui/Segmented";
 import {
   StanceSwitch,
   stanceOf,
@@ -62,6 +63,12 @@ function passesTags(
   return !sub.tag_ids.some((id) => exclude.includes(id));
 }
 
+/** A side of the switch, with how many of its rows have been pushed either way. */
+function counted(name: string, sides: Sides): string {
+  const n = sides.include.length + sides.exclude.length;
+  return n === 0 ? name : `${name} · ${n}`;
+}
+
 /** A slug proposed from a name, so nobody has to think about URLs to make a page. */
 function slugify(name: string): string {
   return name
@@ -88,7 +95,7 @@ function StanceList({
   says,
   empty,
 }: {
-  items: { id: string; label: string; defersTo?: boolean }[];
+  items: { id: string; label: string; note?: string; defersTo?: boolean }[];
   include: string[];
   exclude: string[];
   onChange: (id: string, stance: Stance) => void;
@@ -99,7 +106,10 @@ function StanceList({
     return <p className="text-sm text-ink-muted">{empty}</p>;
   }
   return (
-    <div className="max-h-52 overflow-y-auto rounded-md border border-rule">
+    // Most of a screen, now that there is one list showing rather than two stacked: the room
+    // the second one took is what this one was short of. Bounded by the window as well, so on
+    // a phone the dialog's own buttons stay in reach.
+    <div className="max-h-[min(26rem,55vh)] overflow-y-auto rounded-md border border-rule">
       {items.map((item) => {
         const stance = stanceOf(item.id, include, exclude);
         return (
@@ -107,12 +117,22 @@ function StanceList({
             key={item.id}
             className="flex items-center gap-3 px-2 py-1.5 text-sm"
           >
-            <span
-              className={`flex-1 truncate ${
-                stance === "exclude" ? "text-ink-faint" : "text-ink"
-              }`}
-            >
-              {item.label}
+            <span className="min-w-0 flex-1">
+              <span
+                className={`block truncate ${
+                  stance === "exclude" ? "text-ink-faint" : "text-ink"
+                }`}
+              >
+                {item.label}
+              </span>
+              {/* Why the feed is followed, when somebody said — as the feeds page shows it.
+                  A publisher's name is often no help in deciding whether it belongs on a
+                  page ("D.Bushell", "Vale.Rocks."), and the note is what says what it is. */}
+              {item.note ? (
+                <span className="block font-serif text-xs leading-snug text-ink-muted">
+                  {item.note}
+                </span>
+              ) : null}
             </span>
             {stance === "neutral" && item.defersTo !== undefined ? (
               // Tinted rather than coloured. It answers the same question the switch either
@@ -177,11 +197,15 @@ export function PageDialog({
   // answer would quietly undo the first.
   const [tagSides, setTagSides] = useState<Sides>(NOTHING);
   const [feedSides, setFeedSides] = useState<Sides>(NOTHING);
+  // Which of the two lists is showing: 0 is the tags, 1 the feeds. One at a time, so the one
+  // showing can be tall enough to read rather than two short boxes that both scroll.
+  const [showing, setShowing] = useState(0);
 
   // Reset whenever the dialog opens on something else. A draft is a snapshot of the page it
   // was opened on, and leaving the last one behind would show somebody else's filter.
   useEffect(() => {
     if (!open) return;
+    setShowing(0);
     setName(page?.name ?? "");
     setSlug(page?.slug ?? "");
     setSlugTouched(Boolean(page));
@@ -203,6 +227,7 @@ export function PageDialog({
       (feeds.data ?? []).map((sub: Subscription) => ({
         id: sub.feed_id,
         label: sub.title,
+        note: sub.note,
         defersTo: passesTags(sub, tagSides.include, tagSides.exclude),
       })),
     [feeds.data, tagSides],
@@ -309,45 +334,55 @@ export function PageDialog({
             filter. Save is under every article.
           </p>
         ) : (
-          <>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-ink">Tags</span>
-              <p className="text-xs text-ink-faint">
-                Leave a tag alone and it says nothing. Push one right and this
-                page draws only from tags pushed right; push one left and it
-                drops what carries that tag afterwards — which is how a finance
-                page loses the crypto half of itself.
-              </p>
-              <StanceList
-                items={(tags.data ?? []).map((tag: Tag) => ({
-                  id: tag.id,
-                  label: tag.name,
-                }))}
-                include={tagSides.include}
-                exclude={tagSides.exclude}
-                onChange={setTag}
-                says={TAG_SAYS}
-                empty="You have no tags yet. Tag a few feeds and they will show up here."
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-ink">Feeds</span>
-              <p className="text-xs text-ink-faint">
-                A feed overrules the tags. Right is always on this page, left is
-                never, and left alone it follows the tags — the word beside it
-                says where that lands it.
-              </p>
-              <StanceList
-                items={feedRows}
-                include={feedSides.include}
-                exclude={feedSides.exclude}
-                onChange={setFeed}
-                says={FEED_SAYS}
-                empty="You follow no feeds yet."
-              />
-            </div>
-          </>
+          <div className="flex flex-col gap-1.5">
+            {/* Each side says how many choices it holds, because only one of them is on
+                screen. A feed pinned to this page and then hidden behind the other tab is a
+                choice somebody can forget they made, and a count is enough to remind them. */}
+            <Segmented
+              label="Draws from"
+              options={[counted("Tags", tagSides), counted("Feeds", feedSides)]}
+              value={showing}
+              onChange={setShowing}
+              block
+            />
+            {showing === 0 ? (
+              <>
+                <p className="text-xs text-ink-faint">
+                  Leave a tag alone and it says nothing. Push one right and this
+                  page draws only from tags pushed right; push one left and it
+                  drops what carries that tag afterwards — which is how a
+                  finance page loses the crypto half of itself.
+                </p>
+                <StanceList
+                  items={(tags.data ?? []).map((tag: Tag) => ({
+                    id: tag.id,
+                    label: tag.name,
+                  }))}
+                  include={tagSides.include}
+                  exclude={tagSides.exclude}
+                  onChange={setTag}
+                  says={TAG_SAYS}
+                  empty="You have no tags yet. Tag a few feeds and they will show up here."
+                />
+              </>
+            ) : (
+              <>
+                <p className="text-xs text-ink-faint">
+                  A feed overrules the tags. Right is always on this page, left
+                  is never, and left alone it follows the tags — the word beside
+                  it says where that lands it.
+                </p>
+                <StanceList
+                  items={feedRows}
+                  include={feedSides.include}
+                  exclude={feedSides.exclude}
+                  onChange={setFeed}
+                  says={FEED_SAYS}
+                  empty="You follow no feeds yet."
+                />
+              </>
+            )}
+          </div>
         )}
 
         {error ? <Alert>{error.message}</Alert> : null}
