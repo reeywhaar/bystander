@@ -69,6 +69,21 @@ describe("Modal", () => {
     ).toBeNull();
   });
 
+  // A title that is one long word — a feed titled by its address — breaks rather than setting
+  // the width of the whole dialog, which then scrolled sideways on a phone. The class rather
+  // than the geometry, because jsdom does no layout.
+  it("breaks a title that has nowhere to break", () => {
+    render(
+      <Modal open onClose={vi.fn()} title="https://pitchfork.com/feed/rss">
+        <p>inside</p>
+      </Modal>,
+    );
+    expect(
+      screen.getByRole("heading", { name: "https://pitchfork.com/feed/rss" })
+        .className,
+    ).toContain("wrap-anywhere");
+  });
+
   it("closes on escape", () => {
     const { dialog, onClose } = open();
 

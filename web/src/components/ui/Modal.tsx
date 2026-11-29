@@ -213,8 +213,15 @@ export function Modal({
               articles put the feed's own name below its own samples in the hierarchy. Weight
               alone did not settle it — twenty semibold against nineteen bold is two things
               the same size arguing. The step up in size is what makes it read as a title.
+
+              Broken anywhere when a word will not fit, because some titles are one word with
+              nowhere to break: a feed that names itself nothing is titled by its address, and
+              "https://pitchfork.com/feed/rss" at this size is wider than a phone. Unbroken it
+              set the width of the whole body, which then scrolled sideways under everything
+              else in the dialog. `anywhere` rather than `break-word`, because only `anywhere`
+              lets the long word stop counting towards how wide the column has to be.
             */}
-              <h2 className="font-serif text-2xl font-semibold text-ink">
+              <h2 className="font-serif text-2xl font-semibold wrap-anywhere text-ink">
                 {title}
               </h2>
               {children}
