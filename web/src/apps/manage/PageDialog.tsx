@@ -106,10 +106,11 @@ function StanceList({
     return <p className="text-sm text-ink-muted">{empty}</p>;
   }
   return (
-    // Most of a screen, now that there is one list showing rather than two stacked: the room
-    // the second one took is what this one was short of. Bounded by the window as well, so on
-    // a phone the dialog's own buttons stay in reach.
-    <div className="max-h-[min(26rem,55vh)] overflow-y-auto rounded-md border border-rule">
+    // As tall as it is, with no scroll of its own. The dialog's body scrolls and its buttons
+    // stay put, so a list with its own bound was a second scroller inside the first — two
+    // boxes taking turns with one gesture, and the inner one cut to a height chosen for a
+    // dialog that had no other way to keep Save on screen.
+    <div className="rounded-md border border-rule">
       {items.map((item) => {
         const stance = stanceOf(item.id, include, exclude);
         return (
