@@ -135,7 +135,7 @@ Keyed by `sha256(cookie value)`. The hash is what is stored and what is compared
 nothing readable — a backup, a heap dump, a swapped page — ever contains a replayable
 credential, and the lookup is timing-safe without trying to be.
 
-Sliding one-week expiry, refresh throttled to once an hour, sweep every ten minutes. The
+Sliding thirty-day expiry, refresh throttled to once an hour, sweep every ten minutes. The
 throttle is not an optimisation: without it a polling SPA rewrites the row and emits a
 `Set-Cookie` on every request for a window measured in days.
 

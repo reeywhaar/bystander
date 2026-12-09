@@ -22,13 +22,13 @@ import (
 const CookieName = "bystander_auth"
 
 const (
-	// TTL is the sliding window: a session dies this long after its last use. One week,
-	// so somebody who reads their page on Sunday is still signed in the next Sunday.
-	TTL = 7 * 24 * time.Hour
+	// TTL is the sliding window: a session dies this long after its last use. Thirty days,
+	// so somebody who does not read every week still comes back signed in. It was a week.
+	TTL = 30 * 24 * time.Hour
 
 	// Refresh throttles the slide. Without it a polling interface rewrites the row and
 	// emits a Set-Cookie on every request, for a window measured in days. An hour of
-	// imprecision on a one-week window is not imprecision anybody can perceive.
+	// imprecision on a thirty-day window is not imprecision anybody can perceive.
 	Refresh = time.Hour
 
 	// Move is the floor on recording that a session has changed address or browser. The

@@ -108,7 +108,7 @@ a backup, a heap dump or a swapped page therefore never contains something repla
 a credential, and the lookup is timing-safe for free: telling two rows apart by timing
 would require a 256-bit preimage first.
 
-Sliding expiry of one week since last use. The slide is throttled to once an hour —
+Sliding expiry of thirty days since last use. The slide is throttled to once an hour —
 without that, a polling SPA rewrites the row and emits a `Set-Cookie` on every single
 request for a window measured in days.
 

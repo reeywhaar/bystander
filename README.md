@@ -547,7 +547,7 @@ an archive whose passphrase is lost is an archive nobody can open.
   identically, and take the same time, so the login form is not a list of who has an
   account here.
 - Session cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` when the public URL is
-  https. Sliding expiry of one week since last use.
+  https. Sliding expiry of thirty days since last use.
 - The session table is keyed by `sha256` of the cookie value and stores only that hash.
   Invitation tokens likewise. A database file, a backup or a heap dump therefore contains
   nothing replayable — and a lost invitation link is reissued rather than recovered.

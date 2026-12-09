@@ -127,8 +127,7 @@ func TestSharingNothingIsRefused(t *testing.T) {
 }
 
 // A link nobody made is a 404, the same answer an expired one gets — see the store test for
-// the expiry half, which cannot live here: a week's clock skew expires the session doing the
-// asking as readily as it expires the link.
+// the expiry half, which moves the clock past the link's week without a session to involve.
 func TestAnUnknownLinkIsNotFound(t *testing.T) {
 	h := newHarness(t)
 	h.signIn(store.RoleAdmin, "alice")

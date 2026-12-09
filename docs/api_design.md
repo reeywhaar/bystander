@@ -49,7 +49,7 @@ A session cookie, `bystander_auth`: `HttpOnly`, `SameSite=Lax`, `Path=/`, and `S
 whenever `BYSTANDER_PUBLIC_URL` is `https`. There is no bearer token, no API key and no
 header-based auth of any kind.
 
-Sliding expiry of one week since last use, with the refresh throttled to once an hour.
+Sliding expiry of thirty days since last use, with the refresh throttled to once an hour.
 See `sessions` in [entities.md](entities.md).
 
 An unauthenticated request to `/api/*` gets `401` and a JSON body. The island redirects to
