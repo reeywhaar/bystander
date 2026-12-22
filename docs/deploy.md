@@ -37,9 +37,10 @@ address is used, so nobody can write their own address into somebody's session l
 Two consequences worth knowing. If your proxy sits on a **public** address, forwarded
 headers are ignored and every session lists the proxy — put it on the same private network
 as bystander, which is the ordinary arrangement anyway. And if your proxy does **not** set
-`X-Forwarded-For` or `X-Real-IP`, every session lists the proxy's private address, which is
-true but useless; nginx wants `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`
-and Caddy and Traefik do it by default.
+`X-Forwarded-For`, every session lists the proxy's private address, which is true but useless;
+nginx wants `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` and Caddy and
+Traefik do it by default. `X-Real-IP` is never read: Caddy doesn't set it and passes on
+whatever the caller sent.
 
 How often a feed is fetched used to be one of them and is not any more: it is worked out per
 feed from what that feed publishes — see `feeds.Cadence` — because nobody configuring a reader

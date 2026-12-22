@@ -65,11 +65,8 @@ func clientIP(r *http.Request) string {
 		}
 	}
 
-	// Not everything sends a chain. X-Real-IP holds one address and comes from the same
-	// trusted peer, so it is believed on the same terms.
-	if real := normalise(strings.TrimSpace(r.Header.Get("X-Real-IP"))); real != "" {
-		return real
-	}
+	// X-Real-IP is never read, even from a private peer: Caddy doesn't set it and passes on
+	// whatever the caller sent, so believing it would let anybody name their own address.
 	return peer
 }
 

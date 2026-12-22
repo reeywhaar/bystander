@@ -43,10 +43,11 @@ func TestClientIP(t *testing.T) {
 		xff:    "1.2.3.4, 198.51.100.9, 172.18.0.3",
 		expect: "198.51.100.9",
 	}, {
-		name:   "x-real-ip when there is no chain",
-		peer:   "127.0.0.1:39000",
-		real:   "198.51.100.9",
-		expect: "198.51.100.9",
+		name: "x-real-ip is not read, even from a proxy",
+		peer: "127.0.0.1:39000",
+		real: "198.51.100.9",
+		// Caddy doesn't set it and passes on the caller's, so it is the caller talking.
+		expect: "127.0.0.1",
 	}, {
 		name: "a wholly private deployment",
 		peer: "192.168.1.10:39000",
