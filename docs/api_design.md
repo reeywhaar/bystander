@@ -470,7 +470,8 @@ report after.
 Every route requires `role == "admin"` and answers `403` otherwise.
 
 ```
-GET    /api/admin/users                  [{id, username, role, created_at, disabled_at, feed_count}]
+GET    /api/admin/users                  [{id, username, role, created_at, disabled_at, feed_count,
+                                           last_seen_at}]
 PATCH  /api/admin/users/{id}             {disabled: bool}
 DELETE /api/admin/users/{id}
 GET    /api/admin/invites                [{id, role, created_at, expires_at, accepted_at, username}]

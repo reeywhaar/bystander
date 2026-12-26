@@ -13,6 +13,7 @@ const alice: User = {
   created_at: 0,
   disabled_at: null,
   feed_count: 3,
+  last_seen_at: null,
 };
 
 describe("RecoveryDialog", () => {

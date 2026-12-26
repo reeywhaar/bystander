@@ -72,6 +72,12 @@ type Principal struct {
 	// the news that it was called off on their behalf.
 	DeletionCancelledAt time.Time
 
+	// LastSeenAt is when this account last signed in or used a session, to within the hour a
+	// session's own record is throttled to, or zero if it has not been seen since this was
+	// recorded. Kept on the account because sessions are deleted on sign-out and swept when
+	// they lapse, and the answer should outlive both.
+	LastSeenAt time.Time
+
 	// hash is the bcrypt hash. Unexported so it cannot be serialised into a response by
 	// somebody adding a json tag to a struct they did not read to the bottom of.
 	hash string
@@ -162,7 +168,7 @@ func insertPrincipal(ctx context.Context, tx *sql.Tx, p *Principal, now time.Tim
 }
 
 const principalColumns = `id, username, slug, password_hash, role, created_at, disabled_at,
-	deleted_at, deletion_cancelled_at`
+	deleted_at, deletion_cancelled_at, last_seen_at`
 
 func scanPrincipal(row interface{ Scan(...any) error }) (*Principal, error) {
 	var (
@@ -170,9 +176,10 @@ func scanPrincipal(row interface{ Scan(...any) error }) (*Principal, error) {
 		role                       string
 		created                    int64
 		disabled, deleted, cleared sql.NullInt64
+		seen                       sql.NullInt64
 	)
 	if err := row.Scan(&p.ID, &p.Username, &p.Slug, &p.hash, &role, &created, &disabled,
-		&deleted, &cleared); err != nil {
+		&deleted, &cleared, &seen); err != nil {
 		return nil, err
 	}
 	p.Role = Role(role)
@@ -180,6 +187,7 @@ func scanPrincipal(row interface{ Scan(...any) error }) (*Principal, error) {
 	p.DisabledAt = timeFrom(disabled)
 	p.DeletedAt = timeFrom(deleted)
 	p.DeletionCancelledAt = timeFrom(cleared)
+	p.LastSeenAt = timeFrom(seen)
 	return &p, nil
 }
 

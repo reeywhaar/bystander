@@ -43,16 +43,29 @@ type Device struct {
 }
 
 // CreateSession records a login. token is the cookie value; only its hash is stored.
+//
+// The account is marked seen in the same transaction: a sign-in is the clearest sighting
+// there is, and a session that exists without the account saying so would be a list of
+// people that disagrees with the list of their sessions.
 func (s *Store) CreateSession(ctx context.Context, token, principalID string, expires time.Time, dev Device) error {
 	now := s.Now()
-	_, err := s.main.ExecContext(ctx,
+	tx, err := s.main.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO sessions (id_hash, principal_id, created_at, last_seen_at, expires_at, last_ip, last_user_agent)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		hashToken(token), principalID, unix(now), unix(now), unix(expires), dev.IP, dev.UserAgent)
-	if err != nil {
+		hashToken(token), principalID, unix(now), unix(now), unix(expires), dev.IP, dev.UserAgent); err != nil {
 		return fmt.Errorf("create session: %w", err)
 	}
-	return nil
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE principals SET last_seen_at = ? WHERE id = ?`, unix(now), principalID); err != nil {
+		return fmt.Errorf("mark the account seen: %w", err)
+	}
+	return tx.Commit()
 }
 
 // SessionByToken returns a live session, or ErrNotFound.
@@ -89,12 +102,31 @@ func (s *Store) SessionByToken(ctx context.Context, token string) (*Session, err
 // Called only when the session has not been touched for a while — see session.Refresh.
 // Without that throttle, a polling interface would rewrite this row and emit a Set-Cookie
 // on every single request, for a window measured in days.
+//
+// The account it belongs to is marked seen at the same moment, so it shares the throttle: an
+// account's last sighting is as precise as its sessions', an hour at worst, and costs no write
+// of its own.
 func (s *Store) TouchSession(ctx context.Context, token string, expires time.Time, dev Device) error {
-	_, err := s.main.ExecContext(ctx,
+	now := unix(s.Now())
+	tx, err := s.main.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx,
 		`UPDATE sessions SET last_seen_at = ?, expires_at = ?, last_ip = ?, last_user_agent = ?
 		 WHERE id_hash = ?`,
-		unix(s.Now()), unix(expires), dev.IP, dev.UserAgent, hashToken(token))
-	return err
+		now, unix(expires), dev.IP, dev.UserAgent, hashToken(token)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE principals SET last_seen_at = ?
+		  WHERE id = (SELECT principal_id FROM sessions WHERE id_hash = ?)`,
+		now, hashToken(token)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Sessions lists one account's live sign-ins, most recently used first.

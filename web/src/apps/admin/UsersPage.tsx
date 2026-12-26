@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Me, User } from "@app/api/types";
 import { Alert } from "@app/components/ui/Alert";
 import { Spinner } from "@app/components/ui/Spinner";
-import { absolute } from "@app/lib/time";
+import { absolute, exact, since } from "@app/lib/time";
 import {
   useRemoveUser,
   useSetUserDisabled,
@@ -36,6 +36,7 @@ export function UsersPage({ me }: { me: Me }) {
               <th className="py-2 pr-4 font-medium">Role</th>
               <th className="py-2 pr-4 font-medium">Feeds</th>
               <th className="py-2 pr-4 font-medium">Since</th>
+              <th className="py-2 pr-4 font-medium">Last seen</th>
               <th className="py-2" />
             </tr>
           </thead>
@@ -65,6 +66,25 @@ export function UsersPage({ me }: { me: Me }) {
                   </td>
                   <td className="py-3 pr-4 text-ink-muted">
                     {absolute(user.created_at)}
+                  </td>
+                  {/* Relative, because the question is "is this account in use", and "3
+                      weeks ago" answers it where a date makes somebody count. The date is
+                      on hover. To within an hour: it moves when a session does. */}
+                  <td className="py-3 pr-4 whitespace-nowrap text-ink-muted">
+                    {user.last_seen_at === null ? (
+                      // A dash rather than "never": an account with no sessions left when
+                      // this began to be recorded may well have been used before then.
+                      <span
+                        className="text-ink-faint"
+                        title="Not seen since last-seen times began to be recorded"
+                      >
+                        —
+                      </span>
+                    ) : (
+                      <span title={exact(user.last_seen_at)}>
+                        {since(user.last_seen_at)}
+                      </span>
+                    )}
                   </td>
                   <td className="py-3 text-right">
                     <span className="flex flex-wrap justify-end gap-3">

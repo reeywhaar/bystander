@@ -21,6 +21,9 @@ type userBody struct {
 	// somebody's own account — but they should not be surprised by it either.
 	DeletedAt *int64 `json:"deleted_at"`
 	FeedCount int    `json:"feed_count"`
+	// LastSeenAt is when this account last signed in or used the reader, to within an hour,
+	// or absent if it has not been seen since that was recorded.
+	LastSeenAt *int64 `json:"last_seen_at"`
 }
 
 func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
@@ -45,6 +48,10 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
 		if p.ScheduledForDeletion() {
 			at := p.DeletedAt.Unix()
 			body.DeletedAt = &at
+		}
+		if !p.LastSeenAt.IsZero() {
+			at := p.LastSeenAt.Unix()
+			body.LastSeenAt = &at
 		}
 		// A count rather than the list: an administrator wants to know whether an account
 		// is in use, not what it reads.

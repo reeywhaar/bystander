@@ -429,6 +429,11 @@ export interface User {
   created_at: number;
   disabled_at: number | null;
   feed_count: number;
+  /**
+   * When the account last signed in or used the reader, in seconds, to within an hour; null
+   * if it has not been seen since that was recorded.
+   */
+  last_seen_at: number | null;
 }
 
 export interface AdminInvite {

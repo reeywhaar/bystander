@@ -46,6 +46,10 @@ var volatile = map[string][]string{
 	// tab is left open. See session.Refresh.
 	"sessions": {"last_seen_at", "expires_at", "last_ip", "last_user_agent"},
 
+	// The same sighting, kept on the account so it outlives its sessions. It moves with
+	// them, so it is no more a reason for a backup than they are.
+	"principals": {"last_seen_at"},
+
 	// When the next edition is due, which the scheduler moves every time it composes one.
 	// What the page is *set* to — its interval, its size, its filters — is not here.
 	"pages": {"next_edition_at"},

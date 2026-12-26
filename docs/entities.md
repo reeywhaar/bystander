@@ -39,10 +39,18 @@ CREATE TABLE principals (
   disabled_at   INTEGER,
   deleted_at            INTEGER,                            -- asked to be erased
   deletion_cancelled_at INTEGER,                            -- ...and withdrew it by signing in
-  slug          TEXT    NOT NULL DEFAULT ''                 -- the public name; empty until chosen
+  slug          TEXT    NOT NULL DEFAULT '',                -- the public name; empty until chosen
+  last_seen_at  INTEGER                                     -- signed in or slid a session; NULL unseen
 );
 CREATE UNIQUE INDEX principals_slug ON principals(slug) WHERE slug <> '';
 ```
+
+`last_seen_at` is set when the account signs in and whenever one of its sessions slides
+forward, in the same transaction, so it is as precise as the sessions are — to the hour. It
+lives here rather than being read from `sessions` because a session is deleted on sign-out
+and swept when it lapses, and "when was this account last used" should outlive both. NULL
+means not seen since the column was added; the migration filled it from the sessions alive
+then. It is volatile for the backup digest, like the sessions' own.
 
 `COLLATE NOCASE` on the username: `Alice` and `alice` are the same person trying to log
 in, and letting both exist is a support ticket waiting to happen.
