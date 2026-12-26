@@ -23,6 +23,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/go-webauthn/webauthn/webauthn"
+
 	"bystander/internal/app"
 	"bystander/internal/config"
 	"bystander/internal/edition"
@@ -53,6 +55,16 @@ type Server struct {
 	logins    *limiter
 	discovery *limiter
 	mail      *limiter
+	// passkeyStarts is the challenges handed out for a passkey sign-in, which the sign-in page
+	// asks for on every load. Its own bucket so that loading the page spends nothing of the
+	// password's.
+	passkeyStarts *limiter
+
+	// webauthn is the passkey relying party, nil when the public URL is somewhere passkeys
+	// cannot work — and then none of their endpoints exist. challenges holds the ceremonies
+	// in progress.
+	webauthn   *webauthn.WebAuthn
+	challenges *challengeStore
 
 	// sendMail is how a message leaves.
 	//
@@ -83,8 +95,21 @@ func New(cfg *config.Config, st *store.Store, sessions *session.Table, gen *edit
 		// A test send is an outbound connection to somebody else's relay, made on
 		// demand. Administrators are trusted, and relays still have rate limits of
 		// their own worth staying under.
-		mail:     newLimiter(5, time.Minute),
-		sendMail: mailer.Send,
+		mail:          newLimiter(5, time.Minute),
+		passkeyStarts: newLimiter(120, time.Minute),
+		challenges:    newChallengeStore(),
+		sendMail:      mailer.Send,
+	}
+	if cfg.Passkey != nil {
+		rp, err := newRelyingParty(cfg.Passkey)
+		if err != nil {
+			// Unreachable short of a library that disagrees with config about what a valid
+			// relying party is. Passkeys stay off and the password works, which beats not
+			// starting over a second way in.
+			log.Error("passkeys could not be set up, so they are off", "error", err)
+		} else {
+			srv.webauthn = rp
+		}
 	}
 
 	// The SPA decides which shell "/" answers with, and that now depends on an instance
@@ -132,6 +157,19 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/account/sessions", s.requireSession(s.listSessions))
 	mux.Handle("DELETE /api/account/sessions", s.requireSession(s.revokeOtherSessions))
 	mux.Handle("DELETE /api/account/sessions/{id}", s.requireSession(s.revokeSession))
+
+	// Only where passkeys can work at this address. Unregistered rather than refusing, so they
+	// answer the same 404 as any path that does not exist.
+	if s.webauthn != nil {
+		mux.Handle("GET /api/account/passkeys", s.requireSession(s.listPasskeys))
+		mux.Handle("POST /api/account/passkeys/begin", s.requireSession(s.beginPasskeyEnrolment))
+		mux.Handle("POST /api/account/passkeys/finish", s.requireSession(s.finishPasskeyEnrolment))
+		mux.Handle("PATCH /api/account/passkeys/{id}", s.requireSession(s.renamePasskey))
+		mux.Handle("DELETE /api/account/passkeys/{id}", s.requireSession(s.removePasskey))
+		mux.HandleFunc("POST /api/passkeys/sign-in/begin", s.beginPasskeySignIn)
+		mux.HandleFunc("POST /api/passkeys/sign-in/finish", s.finishPasskeySignIn)
+		mux.HandleFunc("GET "+passkeyLogoPrefix+"{file}", s.passkeyLogo)
+	}
 
 	mux.Handle("GET /api/pages", s.requireSession(s.listPages))
 	mux.Handle("POST /api/pages", s.requireSession(s.createPage))

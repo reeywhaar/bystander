@@ -39,7 +39,7 @@ import {
   putAdminSmtp,
   putAdminStarterFeeds,
 } from "@app/api/actions/admin";
-import { getMe } from "@app/api/actions/auth";
+import { getMe, getPublicInstance } from "@app/api/actions/auth";
 import {
   deleteEditionItemsByIdRead,
   deleteEditionItemsByIdSaved,
@@ -78,7 +78,15 @@ import {
   patchTagsById,
   postTags,
 } from "@app/api/actions/tags";
+import {
+  deleteAccountPasskey,
+  getAccountPasskeys,
+  patchAccountPasskey,
+  postAccountPasskeysBegin,
+  postAccountPasskeysFinish,
+} from "@app/api/actions/passkeys";
 import { useApiCall } from "@app/api/provider";
+import { createPasskey } from "@app/lib/webauthn";
 import type {
   InstanceSettings,
   Article,
@@ -716,6 +724,78 @@ export function useAccount() {
   return useQuery({
     queryKey: qk.account,
     queryFn: ({ signal }) => callApi(getAccount(), signal),
+  });
+}
+
+/** What a stranger may know about this instance: whether it mails recovery links, and takes passkeys. */
+export function usePublicInstance() {
+  const callApi = useApiCall();
+  return useQuery({
+    queryKey: qk.publicInstance,
+    queryFn: ({ signal }) => callApi(getPublicInstance(), signal),
+    retry: false,
+  });
+}
+
+/** Your passkeys. Asked for only where passkeys are on, which is the caller's to know. */
+export function usePasskeys(enabled: boolean) {
+  const callApi = useApiCall();
+  return useQuery({
+    queryKey: qk.passkeys,
+    queryFn: ({ signal }) => callApi(getAccountPasskeys(), signal),
+    enabled,
+  });
+}
+
+/**
+ * Adds a passkey: a challenge from the server, the device's prompt, and the answer back.
+ *
+ * Straight to the device with nothing asked first. The one thing a form could collect is a
+ * name, and the server already calls a passkey after the authenticator that made it — a better
+ * answer than anybody could give before knowing which one that would be.
+ *
+ * `discoverable` is false when the authenticator stored a passkey that cannot sign in with no
+ * name typed, which is the only way this offers; the page says so rather than leave a passkey
+ * that will never work looking like one that does.
+ */
+export function useAddPasskey() {
+  const callApi = useApiCall();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { state, options } = await callApi(postAccountPasskeysBegin());
+      const { credential, discoverable } = await createPasskey(options);
+      const passkey = await callApi(
+        postAccountPasskeysFinish(state, credential),
+      );
+      return { passkey, discoverable };
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: qk.passkeys });
+    },
+  });
+}
+
+export function useRenamePasskey() {
+  const callApi = useApiCall();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, label }: { id: string; label: string }) =>
+      callApi(patchAccountPasskey(id, label)),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: qk.passkeys });
+    },
+  });
+}
+
+export function useRemovePasskey() {
+  const callApi = useApiCall();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => callApi(deleteAccountPasskey(id)),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: qk.passkeys });
+    },
   });
 }
 

@@ -43,8 +43,15 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
+	return newHarnessAt(t, "http://read.example.com")
+}
 
-	t.Setenv(config.PublicURLEnv, "http://read.example.com")
+// newHarnessAt is newHarness with the instance told it lives at public — for the tests that
+// depend on where that is, passkeys among them.
+func newHarnessAt(t *testing.T, public string) *harness {
+	t.Helper()
+
+	t.Setenv(config.PublicURLEnv, public)
 	t.Setenv(config.DataDirEnv, t.TempDir())
 	cfg, err := config.Load()
 	if err != nil {

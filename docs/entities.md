@@ -142,6 +142,47 @@ private network, which is where a reverse proxy in a compose file sits and is no
 internet is. The chain is then walked from the right, discarding private hops, because a
 client can prepend anything it likes and only what our own proxies appended means anything.
 
+### `passkey_handles` and `passkeys`
+
+```sql
+CREATE TABLE passkey_handles (
+  principal_id TEXT NOT NULL PRIMARY KEY REFERENCES principals(id) ON DELETE CASCADE,
+  handle       TEXT NOT NULL UNIQUE                     -- base64url, 32 random bytes
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE passkeys (
+  id               TEXT    NOT NULL PRIMARY KEY,           -- pk_…
+  principal_id     TEXT    NOT NULL REFERENCES principals(id) ON DELETE CASCADE,
+  credential_id    TEXT    NOT NULL UNIQUE,                -- base64url
+  public_key       TEXT    NOT NULL,                       -- base64url COSE key
+  algorithm        INTEGER NOT NULL,
+  attestation_type TEXT    NOT NULL DEFAULT '',
+  transports       TEXT    NOT NULL DEFAULT '[]',
+  aaguid           TEXT    NOT NULL DEFAULT '',
+  sign_count       INTEGER NOT NULL DEFAULT 0,
+  backup_eligible  INTEGER NOT NULL DEFAULT 0,
+  backup_state     INTEGER NOT NULL DEFAULT 0,
+  user_verified    INTEGER NOT NULL DEFAULT 0,
+  label            TEXT    NOT NULL DEFAULT '',
+  created_at       INTEGER NOT NULL,
+  last_used_at     INTEGER
+) STRICT;
+```
+
+The **handle** is the WebAuthn user handle: what the authenticator stores beside the credential
+and hands back at sign-in, which is how a sign-in with no name typed says whose it is. Random
+rather than the account id, because it lives on somebody's device and should say nothing about
+them; one per account and stable, so enrolling a device again replaces its passkey there rather
+than adding a second. It is written by the first enrolment that succeeds, never by one begun
+and abandoned.
+
+Every column of `passkeys` is public information — nothing here can sign anything — so unlike
+`sessions` nothing needs hashing. `aaguid` names the provider (Apple Passwords, Bitwarden), as
+asserted by the authenticator itself, so it labels a row and decides nothing; the names and
+logos come from `internal/aaguid`, generated from the community list. `label` is empty until
+somebody names it. `sign_count`, `backup_state` and `last_used_at` move with every sign-in and
+are volatile for the backup digest. Ten per account at most.
+
 ### `invites`
 
 ```sql

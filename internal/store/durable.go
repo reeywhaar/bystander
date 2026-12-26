@@ -50,6 +50,10 @@ var volatile = map[string][]string{
 	// them, so it is no more a reason for a backup than they are.
 	"principals": {"last_seen_at"},
 
+	// What a passkey sign-in writes: the authenticator's counter, whether it says it is
+	// synced, and when. Enrolling, naming and removing one are changes worth keeping.
+	"passkeys": {"sign_count", "backup_state", "last_used_at"},
+
 	// When the next edition is due, which the scheduler moves every time it composes one.
 	// What the page is *set* to — its interval, its size, its filters — is not here.
 	"pages": {"next_edition_at"},

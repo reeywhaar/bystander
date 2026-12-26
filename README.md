@@ -333,6 +333,12 @@ stranger controls is an invitation link a stranger controls. Startup fails witho
 rather than guessing. It also decides whether the session cookie carries `Secure`, so an
 `http://` value in production is a real mistake and is logged as a warning at startup.
 
+It also decides whether **passkeys** are on. They are wherever the public URL is `https`, or
+`localhost` while trying this out, and nowhere else — browsers refuse them on plain http and on
+a bare IP address — so there is nothing to set. Startup logs which, and why. Their relying
+party is the URL's hostname, which every passkey stores, so **moving bystander to another
+hostname orphans every passkey**; the passwords keep working.
+
 The listen port is `:80` inside the container and is not configurable. Remap it with `-p`.
 
 There is no config file. Four variables do not need one, and three of them have defaults.
@@ -552,6 +558,11 @@ an archive whose passphrase is lost is an archive nobody can open.
   Invitation tokens likewise. A database file, a backup or a heap dump therefore contains
   nothing replayable — and a lost invitation link is reissued rather than recovered.
 - Changing a password, or disabling an account, ends its sessions in the same transaction.
+- A passkey is a second way in, not a second factor: it stands beside the password with the
+  same authority. Changing the password does not remove one, so a lost device is shut out by
+  removing its passkey on the account page; disabling an account stops its passkeys too. The
+  table holds public keys only — the private key never leaves the authenticator, so a copy of
+  the database lets nobody in.
 - Feed HTML is sanitized at ingest against a small allowlist — every script dropped, every
   attribute but a resolved `href` removed — so the safe form is what is stored and nothing
   downstream has to sanitize again.

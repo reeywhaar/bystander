@@ -176,6 +176,11 @@ type Config struct {
 	// PublicURL being https and nothing else. Derived here rather than re-decided at
 	// each Set-Cookie, so there is one answer.
 	Secure bool
+
+	// Passkey is the WebAuthn relying party, derived from PublicURL, or nil when passkeys
+	// cannot work at that address — and then PasskeyOff says why, for the startup log.
+	Passkey    *Passkey
+	PasskeyOff string
 }
 
 // Load reads the environment. The returned error is written for somebody looking at a
@@ -197,6 +202,7 @@ func Load() (*Config, error) {
 		LogLevel:  slog.LevelInfo,
 		Secure:    public.Scheme == "https",
 	}
+	cfg.Passkey, cfg.PasskeyOff = passkeyFor(public)
 
 	if dir := strings.TrimSpace(os.Getenv(DataDirEnv)); dir != "" {
 		cfg.DataDir = dir

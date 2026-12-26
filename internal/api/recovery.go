@@ -249,6 +249,10 @@ type publicInstanceBody struct {
 	// invited to it. Where this is false the login form offers nothing, and somebody locked
 	// out asks whoever runs the instance, which is the only path there was.
 	Recovery bool `json:"recovery"`
+
+	// Passkeys is whether this instance takes them, which is whether its public URL is
+	// somewhere a browser allows them. The sign-in form offers one only where it is true.
+	Passkeys bool `json:"passkeys"`
 }
 
 func (s *Server) publicInstance(w http.ResponseWriter, r *http.Request) {
@@ -257,5 +261,5 @@ func (s *Server) publicInstance(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, publicInstanceBody{Recovery: relay})
+	writeJSON(w, http.StatusOK, publicInstanceBody{Recovery: relay, Passkeys: s.webauthn != nil})
 }

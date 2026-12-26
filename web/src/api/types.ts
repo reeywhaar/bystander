@@ -206,6 +206,60 @@ export interface PublicInstance {
    * and being locked out means asking whoever runs the instance.
    */
   recovery: boolean;
+  /**
+   * Whether this instance takes passkeys, which is whether its address is one a browser
+   * allows them at: https, or localhost. The sign-in form offers one only where it is true.
+   */
+  passkeys: boolean;
+}
+
+/**
+ * One of your passkeys, as the account page shows it. Nothing here is the credential itself —
+ * no id of the authenticator's, no key.
+ */
+export interface Passkey {
+  id: string;
+  /** Empty until somebody names it; the page calls an unnamed one after its provider. */
+  label: string;
+  algorithm: string;
+  /**
+   * The keychain it lives in — "Apple Passwords", "Bitwarden" — and where to draw its logo.
+   * Absent where the authenticator kept its identity to itself, which security keys usually
+   * do. `logo_dark` only for the providers with a second picture for dark mode.
+   */
+  provider?: string;
+  logo?: string;
+  logo_dark?: string;
+  /** Kept in a keychain that follows you between devices, rather than on one device. */
+  synced: boolean;
+  created_at: number;
+  last_used_at: number | null;
+}
+
+/**
+ * The WebAuthn option objects, as the server sends them.
+ *
+ * Every buffer is base64url here and a BufferSource in the browser's own types, which is the
+ * whole reason these are not the DOM's interfaces. Only the fields that need decoding are
+ * named; the rest pass through untouched. See lib/webauthn.ts.
+ */
+export interface CredentialDescriptorJSON {
+  id: string;
+  type: string;
+  transports?: string[];
+}
+
+export interface CredentialCreationOptionsJSON {
+  challenge: string;
+  user: { id: string; name: string; displayName: string };
+  excludeCredentials?: CredentialDescriptorJSON[];
+  [key: string]: unknown;
+}
+
+export interface CredentialRequestOptionsJSON {
+  challenge: string;
+  allowCredentials?: CredentialDescriptorJSON[];
+  [key: string]: unknown;
 }
 
 export interface FeedStub {

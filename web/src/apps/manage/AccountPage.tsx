@@ -13,6 +13,7 @@ import {
 import { PasswordDialog } from "@app/apps/manage/PasswordDialog";
 import { PublicNameDialog } from "@app/apps/manage/PublicNameDialog";
 import { DeleteAccountDialog } from "@app/apps/manage/DeleteAccountDialog";
+import { Passkeys } from "@app/apps/manage/Passkeys";
 import { RecoveryDialog } from "@app/apps/manage/RecoveryDialog";
 import { Sessions } from "@app/apps/manage/Sessions";
 
@@ -223,6 +224,8 @@ export function AccountPage() {
           </a>
         </div>
       </section>
+
+      <Passkeys />
 
       <Sessions />
 

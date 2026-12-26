@@ -52,6 +52,21 @@ header-based auth of any kind.
 Sliding expiry of thirty days since last use, with the refresh throttled to once an hour.
 See `sessions` in [entities.md](entities.md).
 
+**Passkeys** sign in the same way a password does — the same cookie, the same withdrawal of a
+pending deletion — and exist only where `BYSTANDER_PUBLIC_URL` is somewhere a browser allows
+them (`https`, or `localhost`). Elsewhere their endpoints are not registered at all, and
+`GET /api/instance` says `passkeys: false` so the sign-in form offers none.
+
+```
+POST   /api/passkeys/sign-in/begin       → {state, options}  no session; a challenge, kept 3 minutes
+POST   /api/passkeys/sign-in/finish      {state, credential} → 204 and the cookie
+```
+
+Every way a passkey sign-in can fail — an unknown credential, a bad signature, a disabled
+account — answers the same `401 that passkey was not accepted`. `begin` has a rate limit of its
+own, because the sign-in page asks for a challenge on every load so the browser can offer a
+passkey from the name field, and that must not spend the password's budget.
+
 An unauthenticated request to `/api/*` gets `401` and a JSON body. The island redirects to
 `/login`; the server never issues a redirect for an API call, because a `302` to an HTML
 page is the least useful thing a `fetch` can receive.
@@ -364,6 +379,12 @@ POST   /api/account/password             {current_password, new_password} → 20
 POST   /api/account/recovery             {email} → 204, a code sent
 POST   /api/account/recovery/confirm     {code} → the account
 DELETE /api/account/recovery             → 204, address and anything in flight forgotten
+GET    /api/account/passkeys             [{id, label, algorithm, provider?, logo?, logo_dark?,
+                                           synced, created_at, last_used_at}]
+POST   /api/account/passkeys/begin       → {state, options}
+POST   /api/account/passkeys/finish      {state, credential} → the passkey
+PATCH  /api/account/passkeys/{id}        {label} → the passkey; "" takes the name away
+DELETE /api/account/passkeys/{id}        → 204
 GET    /api/account/sessions             every device this account is signed in on
 DELETE /api/account/sessions             → 204, every session but this one
 DELETE /api/account/sessions/{id}        → 204, one session, including this one

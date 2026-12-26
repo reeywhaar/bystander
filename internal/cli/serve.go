@@ -55,6 +55,13 @@ func serve(parent context.Context) error {
 		log.Warn("the public URL is plain http, so the session cookie will not be marked Secure",
 			"url", cfg.PublicURL.String(), "variable", config.PublicURLEnv)
 	}
+	// Said once at startup, because the sign-in page says nothing about a feature that is not
+	// there — this is the one place somebody can learn why.
+	if cfg.Passkey == nil {
+		log.Info("passkeys are off", "reason", cfg.PasskeyOff)
+	} else {
+		log.Info("passkeys are on", "origin", cfg.Passkey.Origin, "rp_id", cfg.Passkey.RPID)
+	}
 
 	if err := bootstrap(parent, cfg, st, log); err != nil {
 		return err

@@ -71,6 +71,7 @@ var releasedMigrations = []struct{ name, sha string }{
 	{"20261129031410_main_page_order", "69c04c6dd666939bc1acd1b45498b670c0a8c8a7d34d76bf8f4e21a5f4ded46a"},
 	{"20261226041858_main_principal_last_seen", "4c468322d0e340d3b4d2dc92f0a85c9596ab4afa3de5c8c4bb0a4e44d81396b5"},
 	{"20261226044650_main_starter_feeds", "220c2622f91b4e9aeff115dda8d8a22bcc330e52a8a5547b7ea05fcb2b3ac9ff"},
+	{"20261226050928_main_passkeys", "505615c94e7dd516147a6c419b4fcb57c63b594956a1fc0f9d5335d0a0300f74"},
 }
 
 func all() []Migration {
