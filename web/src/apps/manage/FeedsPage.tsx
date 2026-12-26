@@ -26,6 +26,7 @@ import { EyeIcon } from "@app/components/icons/EyeIcon";
 import { PriorityField } from "@app/components/ui/PriorityField";
 import { Spinner } from "@app/components/ui/Spinner";
 import { tagLabel } from "@app/lib/tags";
+import { plainly } from "@app/lib/plainly";
 import { since } from "@app/lib/time";
 import {
   useDiscoverFeeds,
@@ -452,27 +453,6 @@ export function FeedsPage() {
       </section>
     </div>
   );
-}
-
-/**
- * A URL as somebody would say it out loud.
- *
- * The scheme, a leading www and a bare trailing slash all carry nothing — every site here is
- * served over one of two schemes and the difference is not this list's business — and dropping
- * them is most of what makes an address short enough to sit under a name without eliding.
- *
- * Left alone if it will not parse. A feed whose site URL is malformed is a thing to show as
- * it is rather than a thing to guess at, and the browser will say so when it is clicked.
- */
-function plainly(raw: string) {
-  try {
-    const url = new URL(raw);
-    const host = url.host.startsWith("www.") ? url.host.slice(4) : url.host;
-    const shown = host + url.pathname + url.search;
-    return shown.endsWith("/") ? shown.slice(0, -1) : shown;
-  } catch {
-    return raw;
-  }
 }
 
 function FeedRow({

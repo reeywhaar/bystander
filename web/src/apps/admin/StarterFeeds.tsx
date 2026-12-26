@@ -5,6 +5,8 @@ import { Button } from "@app/components/ui/Button";
 import { tagPath } from "@app/lib/tags";
 import { useFeeds, useStarterFeeds, useTags } from "@app/queries/hooks";
 
+import { FeedChoice } from "@app/apps/manage/FeedAbout";
+
 /**
  * What can be offered to a new account: every feed the administrator follows, filed as they
  * file it, and anything in the basic set they do not follow — put there by another
@@ -73,6 +75,10 @@ export function StarterChecklist({
   label: string;
 }) {
   const count = feeds.filter((feed) => chosen.has(feed.feed_url)).length;
+  // The administrator's own notes, to recognise a feed by. Read here and never put on a
+  // StarterFeed, which is what gets sent: a note is private, and an invitation would hand it on.
+  const followed = useFeeds();
+  const notes = new Map(followed.data?.map((sub) => [sub.url, sub.note]));
 
   if (feeds.length === 0) {
     return (
@@ -101,31 +107,21 @@ export function StarterChecklist({
       </div>
       <ul aria-label={label} className="rounded-md border border-rule">
         {feeds.map((feed) => (
-          <li
+          <FeedChoice
             key={feed.feed_url}
-            className="border-b border-rule last:border-b-0"
-          >
-            <label className="flex cursor-pointer items-baseline gap-2 px-3 py-2 text-sm">
-              <input
-                type="checkbox"
-                checked={chosen.has(feed.feed_url)}
-                onChange={(event) => {
-                  const next = new Set(chosen);
-                  if (event.target.checked) next.add(feed.feed_url);
-                  else next.delete(feed.feed_url);
-                  onChange(next);
-                }}
-              />
-              <span className="min-w-0 wrap-anywhere text-ink">
-                {feed.title || feed.feed_url}
-              </span>
-              {feed.tag_paths.length > 0 ? (
-                <span className="ml-auto shrink-0 text-xs text-ink-faint">
-                  {feed.tag_paths.map((path) => path.join(" / ")).join(", ")}
-                </span>
-              ) : null}
-            </label>
-          </li>
+            title={feed.title}
+            feedURL={feed.feed_url}
+            siteURL={feed.site_url}
+            note={notes.get(feed.feed_url)}
+            tags={feed.tag_paths.map((path) => path.join(" / ")).join(", ")}
+            checked={chosen.has(feed.feed_url)}
+            onChange={(checked) => {
+              const next = new Set(chosen);
+              if (checked) next.add(feed.feed_url);
+              else next.delete(feed.feed_url);
+              onChange(next);
+            }}
+          />
         ))}
       </ul>
     </div>

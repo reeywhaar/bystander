@@ -19,6 +19,8 @@ import {
   useUpdatePage,
 } from "@app/queries/hooks";
 
+import { FeedAbout, FeedPreview } from "@app/apps/manage/FeedAbout";
+
 /**
  * What each position of a tag's switch means.
  *
@@ -95,7 +97,13 @@ function StanceList({
   says,
   empty,
 }: {
-  items: { id: string; label: string; note?: string; defersTo?: boolean }[];
+  items: {
+    id: string;
+    label: string;
+    /** For a feed, what it takes to recognise it. A tag is its own name and needs nothing. */
+    feed?: { url: string; siteURL: string; note: string };
+    defersTo?: boolean;
+  }[];
   include: string[];
   exclude: string[];
   onChange: (id: string, stance: Stance) => void;
@@ -126,15 +134,17 @@ function StanceList({
               >
                 {item.label}
               </span>
-              {/* Why the feed is followed, when somebody said — as the feeds page shows it.
-                  A publisher's name is often no help in deciding whether it belongs on a
-                  page ("D.Bushell", "Vale.Rocks."), and the note is what says what it is. */}
-              {item.note ? (
-                <span className="block font-serif text-xs leading-snug text-ink-muted">
-                  {item.note}
-                </span>
+              {item.feed ? (
+                <FeedAbout
+                  feedURL={item.feed.url}
+                  siteURL={item.feed.siteURL}
+                  note={item.feed.note}
+                />
               ) : null}
             </span>
+            {item.feed ? (
+              <FeedPreview title={item.label} feedURL={item.feed.url} />
+            ) : null}
             {stance === "neutral" && item.defersTo !== undefined ? (
               // Tinted rather than coloured. It answers the same question the switch either
               // side of it answers, so it should read in the same terms — but it is a note
@@ -228,7 +238,7 @@ export function PageDialog({
       (feeds.data ?? []).map((sub: Subscription) => ({
         id: sub.feed_id,
         label: sub.title,
-        note: sub.note,
+        feed: { url: sub.url, siteURL: sub.site_url, note: sub.note },
         defersTo: passesTags(sub, tagSides.include, tagSides.exclude),
       })),
     [feeds.data, tagSides],

@@ -59,65 +59,69 @@ export function InvitesPage() {
             No invitations yet.
           </p>
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-rule text-left text-xs tracking-wide text-ink-faint uppercase">
-                <th className="py-2 pr-4 font-medium">For</th>
-                <th className="py-2 pr-4 font-medium">Sent to</th>
-                <th className="py-2 pr-4 font-medium">State</th>
-                <th className="py-2 pr-4 font-medium">Feeds</th>
-                <th className="py-2 pr-4 font-medium">Made</th>
-                <th className="py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {invites.data.map((invite) => {
-                const accepted = invite.accepted_at !== null;
-                const expired =
-                  !accepted && invite.expires_at * 1000 < Date.now();
-                return (
-                  <tr key={invite.id} className="border-b border-rule">
-                    <td className="py-3 pr-4 text-ink">{invite.role}</td>
-                    <td className="py-3 pr-4 text-ink-muted">
-                      {invite.email || (
-                        <span className="text-ink-faint">
-                          a link, handed over
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-4 text-ink-muted">
-                      {accepted ? (
-                        <>became {invite.username || "an account"}</>
-                      ) : expired ? (
-                        <span className="text-ink-faint">expired</span>
-                      ) : (
-                        <>outstanding, lapses {until(invite.expires_at)}</>
-                      )}
-                    </td>
-                    <td className="py-3 pr-4 tabular-nums text-ink-muted">
-                      {invite.feed_count}
-                    </td>
-                    <td className="py-3 pr-4 text-ink-muted">
-                      {absolute(invite.created_at)}
-                    </td>
-                    <td className="py-3 text-right">
-                      {/* An accepted invitation is the record of where an account came
+          // Scrolls by itself, as the list of people does. Six columns are wider than a phone,
+          // and a table that cannot scroll takes the whole page sideways with it.
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-rule text-left text-xs tracking-wide text-ink-faint uppercase">
+                  <th className="py-2 pr-4 font-medium">For</th>
+                  <th className="py-2 pr-4 font-medium">Sent to</th>
+                  <th className="py-2 pr-4 font-medium">State</th>
+                  <th className="py-2 pr-4 font-medium">Feeds</th>
+                  <th className="py-2 pr-4 font-medium">Made</th>
+                  <th className="py-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {invites.data.map((invite) => {
+                  const accepted = invite.accepted_at !== null;
+                  const expired =
+                    !accepted && invite.expires_at * 1000 < Date.now();
+                  return (
+                    <tr key={invite.id} className="border-b border-rule">
+                      <td className="py-3 pr-4 text-ink">{invite.role}</td>
+                      <td className="py-3 pr-4 text-ink-muted">
+                        {invite.email || (
+                          <span className="text-ink-faint">
+                            a link, handed over
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 text-ink-muted">
+                        {accepted ? (
+                          <>became {invite.username || "an account"}</>
+                        ) : expired ? (
+                          <span className="text-ink-faint">expired</span>
+                        ) : (
+                          <>outstanding, lapses {until(invite.expires_at)}</>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 tabular-nums text-ink-muted">
+                        {invite.feed_count}
+                      </td>
+                      <td className="py-3 pr-4 text-ink-muted">
+                        {absolute(invite.created_at)}
+                      </td>
+                      <td className="py-3 text-right">
+                        {/* An accepted invitation is the record of where an account came
                           from, so the server refuses to delete it. */}
-                      {accepted ? null : (
-                        <button
-                          type="button"
-                          onClick={() => remove.mutate(invite.id)}
-                          className="text-xs text-ink-faint hover:text-accent"
-                        >
-                          Withdraw
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        {accepted ? null : (
+                          <button
+                            type="button"
+                            onClick={() => remove.mutate(invite.id)}
+                            className="text-xs text-ink-faint hover:text-accent"
+                          >
+                            Withdraw
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
         {remove.error ? (
           <div className="mt-3">

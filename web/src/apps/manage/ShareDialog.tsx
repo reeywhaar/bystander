@@ -9,6 +9,8 @@ import { tagLabel } from "@app/lib/tags";
 import { absolute } from "@app/lib/time";
 import { useCreateShare, useExportFeeds } from "@app/queries/hooks";
 
+import { FeedChoice } from "@app/apps/manage/FeedAbout";
+
 type Shape = "link" | "list" | "opml";
 
 /**
@@ -180,28 +182,23 @@ export function ShareDialog({
 
       <ul className="max-h-56 overflow-y-auto rounded-md border border-rule">
         {feeds.map((feed) => (
-          <li key={feed.id} className="border-b border-rule last:border-b-0">
-            <label className="flex cursor-pointer items-baseline gap-2 px-3 py-2 text-sm">
-              <input
-                type="checkbox"
-                checked={chosen.has(feed.id)}
-                onChange={(event) =>
-                  setChosen((was) => {
-                    const next = new Set(was);
-                    if (event.target.checked) next.add(feed.id);
-                    else next.delete(feed.id);
-                    return next;
-                  })
-                }
-              />
-              <span className="text-ink">{feed.title}</span>
-              {feed.tag_ids.length > 0 ? (
-                <span className="ml-auto truncate text-xs text-ink-faint">
-                  {feed.tag_ids.map(names).filter(Boolean).join(", ")}
-                </span>
-              ) : null}
-            </label>
-          </li>
+          <FeedChoice
+            key={feed.id}
+            title={feed.title}
+            feedURL={feed.url}
+            siteURL={feed.site_url}
+            note={feed.note}
+            tags={feed.tag_ids.map(names).filter(Boolean).join(", ")}
+            checked={chosen.has(feed.id)}
+            onChange={(checked) =>
+              setChosen((was) => {
+                const next = new Set(was);
+                if (checked) next.add(feed.id);
+                else next.delete(feed.id);
+                return next;
+              })
+            }
+          />
         ))}
       </ul>
 
