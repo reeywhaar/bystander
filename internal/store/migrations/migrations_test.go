@@ -3,13 +3,14 @@ package migrations
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
 )
 
-// released is every migration that has ever shipped, by name and by the sha256 of the file
+// releasedMigrations is every migration that has ever shipped, by name and by the sha256 of the file
 // that declares it.
 //
 // In the order they shipped, which is the order their names sort in. Nothing reads it that
@@ -27,7 +28,7 @@ import (
 // The hash is over the whole file, so a comment is as protected as the SQL. That is
 // deliberate: the comment above a migration is usually the only record of why it exists,
 // and quietly rewriting it is its own kind of losing the history.
-var released = []struct{ name, sha string }{
+var releasedMigrations = []struct{ name, sha string }{
 	{"20260823030000_derived_initial_schema", "ec50025a77f339cb53322c5cf065eafb72fc862091f308380fc011c70912ba7f"},
 	{"20260823030000_main_initial_schema", "017213ba33a8a7bf1e649664b79c54da634172c52dfc04235ecc599bb9454489"},
 	{"20260823051000_derived_read_articles", "dc8052af5e712bccfcaf8ebc97c26de5764e560090bea6092e30227ca4eb3674"},
@@ -101,7 +102,7 @@ func TestMigrationsAreAppendOnly(t *testing.T) {
 		declared[m.Name] = true
 	}
 
-	for _, want := range released {
+	for _, want := range releasedMigrations {
 		if !declared[want.name] {
 			t.Errorf("%s has shipped and is no longer declared; a released migration cannot be removed",
 				want.name)
@@ -116,7 +117,7 @@ func TestMigrationsAreAppendOnly(t *testing.T) {
 	}
 
 	for name := range declared {
-		t.Logf("%s is new; add it to `released` above:\n\t\t{%q, %q},", name, name, hashOf(t, name))
+		t.Logf("%s is new; add it to `releasedMigrations` above:\n\t\t{%q, %q},", name, name, hashOf(t, name))
 	}
 	if len(declared) > 0 {
 		t.Errorf("%d migrations have not been recorded; add them above", len(declared))
@@ -138,6 +139,86 @@ func TestEveryMigrationHasItsOwnFile(t *testing.T) {
 		if m.Up == nil {
 			t.Errorf("%s does nothing", m.Name)
 		}
+	}
+}
+
+// A new migration has to sort after every released one of its database.
+//
+// The runner sorts by name and counts what a database has applied, so one that sorts in among
+// the released ones moves them each one place along: a database that had applied them all
+// re-runs the last as though it were new, and never applies the one that is. Nothing about
+// that shows up on a fresh database, which is why it is a test rather than care.
+//
+// The way to break it is a timestamp behind the clock of whoever wrote the newest released
+// migration — a local time where UTC was meant, or the other way round. Timestamps are UTC.
+func TestNewMigrationsSortAfterReleasedOnes(t *testing.T) {
+	released := map[string]bool{}
+	for _, r := range releasedMigrations {
+		released[r.name] = true
+	}
+	for _, list := range [][]Migration{Main, Derived} {
+		newest := ""
+		for _, m := range list {
+			if released[m.Name] && m.Name > newest {
+				newest = m.Name
+			}
+		}
+		for _, m := range list {
+			if !released[m.Name] && m.Name < newest {
+				t.Errorf("%s sorts before %s, which has shipped; a database that applied that one "+
+					"would re-run it and skip this. Name it from a later UTC reading", m.Name, newest)
+			}
+		}
+	}
+
+	// And once its line is added to the ledger it counts as released above, so the ledger is
+	// held to the same rule: it is in the order things shipped, a new line goes at its end, and
+	// within each database every name has to sort after the one shipped before it.
+	for _, problem := range outOfOrder(names(releasedMigrations)) {
+		t.Error(problem)
+	}
+}
+
+func names(ledger []struct{ name, sha string }) []string {
+	out := make([]string, 0, len(ledger))
+	for _, r := range ledger {
+		out = append(out, r.name)
+	}
+	return out
+}
+
+// outOfOrder is every name in a ledger that sorts before one listed ahead of it in the same
+// database.
+func outOfOrder(ledger []string) []string {
+	var problems []string
+	last := map[string]string{}
+	for _, name := range ledger {
+		database := strings.SplitN(name, "_", 3)[1]
+		if prev := last[database]; prev != "" && name <= prev {
+			problems = append(problems, fmt.Sprintf(
+				"%s is listed after %s but sorts before it; a database that applied %s would re-run it "+
+					"and skip %s. Name it from a later UTC reading", name, prev, prev, name))
+		}
+		last[database] = name
+	}
+	return problems
+}
+
+// The check above catches exactly the mistake that made it: a migration named from UTC
+// appended after ones named from a clock four hours ahead.
+func TestOutOfOrderCatchesALaterLineThatSortsEarlier(t *testing.T) {
+	if got := outOfOrder([]string{
+		"20261226044650_main_starter_feeds",
+		"20261226011249_main_passkeys",
+	}); len(got) != 1 {
+		t.Errorf("outOfOrder() = %q, want the passkeys line flagged", got)
+	}
+	// Different databases are ordered apart.
+	if got := outOfOrder([]string{
+		"20261226044650_main_starter_feeds",
+		"20261226011249_derived_something",
+	}); len(got) != 0 {
+		t.Errorf("outOfOrder() = %q, want nothing across databases", got)
 	}
 }
 
