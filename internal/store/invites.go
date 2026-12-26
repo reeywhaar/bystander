@@ -62,6 +62,17 @@ func (i *Invite) Usable(now time.Time) bool { return !i.Accepted() && !i.Expired
 // — and it is normalised the same way a recovery address is, because the two end up in the
 // same column and a difference in spelling would be a difference in identity.
 func (s *Store) CreateInvite(ctx context.Context, role Role, createdBy, email string) (*Invite, string, error) {
+	return s.CreateInviteWithFeeds(ctx, role, createdBy, email, nil)
+}
+
+// CreateInviteWithFeeds is CreateInvite, with the feeds the account it makes should start out
+// following — see InviteFeedsFor. Recorded with the invitation, in one transaction, so there
+// is no invitation out that was meant to carry feeds and does not.
+func (s *Store) CreateInviteWithFeeds(ctx context.Context, role Role, createdBy, email string, feeds []StarterFeed) (*Invite, string, error) {
+	feeds, err := checkStarterFeeds(feeds)
+	if err != nil {
+		return nil, "", err
+	}
 	if !role.Valid() {
 		return nil, "", Invalid("%q is not a role", role)
 	}
@@ -94,12 +105,24 @@ func (s *Store) CreateInvite(ctx context.Context, role Role, createdBy, email st
 	if createdBy != "" {
 		creator = createdBy
 	}
-	if _, err := s.main.ExecContext(ctx,
+	tx, err := s.main.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO invites (id, token_hash, role, created_by, created_at, expires_at, email)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		inv.ID, hashToken(token), string(role), creator,
 		unix(inv.CreatedAt), unix(inv.ExpiresAt), inv.Email); err != nil {
 		return nil, "", fmt.Errorf("create invite: %w", err)
+	}
+	if err := insertInviteFeeds(ctx, tx, inv.ID, feeds); err != nil {
+		return nil, "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, "", err
 	}
 	return inv, token, nil
 }

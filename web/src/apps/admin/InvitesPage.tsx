@@ -4,14 +4,21 @@ import { Alert } from "@app/components/ui/Alert";
 import { Button } from "@app/components/ui/Button";
 import { Spinner } from "@app/components/ui/Spinner";
 import { absolute, until } from "@app/lib/time";
-import { useInvites, useRemoveInvite } from "@app/queries/hooks";
+import {
+  useInvites,
+  useRemoveInvite,
+  useStarterFeeds,
+} from "@app/queries/hooks";
 
 import { InviteDialog } from "@app/apps/admin/InviteDialog";
+import { StarterFeedsDialog } from "@app/apps/admin/StarterFeedsDialog";
 
 export function InvitesPage() {
   const invites = useInvites();
   const remove = useRemoveInvite();
   const [making, setMaking] = useState(false);
+  const basic = useStarterFeeds();
+  const [editingBasic, setEditingBasic] = useState(false);
 
   if (invites.isPending) return <Spinner />;
   if (invites.error) throw invites.error;
@@ -23,10 +30,27 @@ export function InvitesPage() {
           button changes what it does, and afterwards there is either a link to copy or a
           message to read. Unfolding all of that above the table moves the table while somebody
           is reading it. */}
-      <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button variant="primary" onClick={() => setMaking(true)}>
           Create invitation
         </Button>
+        {/* The basic set, beside the button it feeds: every invitation starts from it. */}
+        <span className="text-sm text-ink-muted">
+          New people start with{" "}
+          {basic.data
+            ? basic.data.length === 1
+              ? "1 feed"
+              : `${basic.data.length} feeds`
+            : "…"}
+          {" · "}
+          <button
+            type="button"
+            onClick={() => setEditingBasic(true)}
+            className="text-accent underline-offset-2 hover:underline"
+          >
+            Change
+          </button>
+        </span>
       </div>
 
       <section>
@@ -41,6 +65,7 @@ export function InvitesPage() {
                 <th className="py-2 pr-4 font-medium">For</th>
                 <th className="py-2 pr-4 font-medium">Sent to</th>
                 <th className="py-2 pr-4 font-medium">State</th>
+                <th className="py-2 pr-4 font-medium">Feeds</th>
                 <th className="py-2 pr-4 font-medium">Made</th>
                 <th className="py-2" />
               </tr>
@@ -68,6 +93,9 @@ export function InvitesPage() {
                       ) : (
                         <>outstanding, lapses {until(invite.expires_at)}</>
                       )}
+                    </td>
+                    <td className="py-3 pr-4 tabular-nums text-ink-muted">
+                      {invite.feed_count}
                     </td>
                     <td className="py-3 pr-4 text-ink-muted">
                       {absolute(invite.created_at)}
@@ -99,6 +127,10 @@ export function InvitesPage() {
       </section>
 
       <InviteDialog open={making} onClose={() => setMaking(false)} />
+      <StarterFeedsDialog
+        open={editingBasic}
+        onClose={() => setEditingBasic(false)}
+      />
     </div>
   );
 }

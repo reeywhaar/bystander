@@ -26,6 +26,7 @@ import {
   getAdminInvites,
   getAdminProxies,
   getAdminSmtp,
+  getAdminStarterFeeds,
   getAdminUsers,
   patchAdminUsersById,
   postAdminInvites,
@@ -36,6 +37,7 @@ import {
   postAdminProxyTest,
   putAdminProxiesById,
   putAdminSmtp,
+  putAdminStarterFeeds,
 } from "@app/api/actions/admin";
 import { getMe } from "@app/api/actions/auth";
 import {
@@ -87,6 +89,7 @@ import type {
   Role,
   Session,
   SmtpForm,
+  StarterFeed,
 } from "@app/api/types";
 import {
   deletePage,
@@ -890,10 +893,38 @@ export function useCreateInvite() {
   const callApi = useApiCall();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ role, email }: { role: Role; email?: string }) =>
-      callApi(postAdminInvites(role, email ?? "")),
+    mutationFn: ({
+      role,
+      email,
+      feeds,
+    }: {
+      role: Role;
+      email?: string;
+      feeds?: StarterFeed[];
+    }) => callApi(postAdminInvites(role, email ?? "", feeds)),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: qk.adminInvites });
+    },
+  });
+}
+
+/** The basic set every new invitation starts from. */
+export function useStarterFeeds() {
+  const callApi = useApiCall();
+  return useQuery({
+    queryKey: qk.adminStarterFeeds,
+    queryFn: ({ signal }) => callApi(getAdminStarterFeeds(), signal),
+  });
+}
+
+/** Replaces the basic set. Invitations already made keep the list they were made with. */
+export function useSetStarterFeeds() {
+  const callApi = useApiCall();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (feeds: StarterFeed[]) => callApi(putAdminStarterFeeds(feeds)),
+    onSuccess: (saved) => {
+      client.setQueryData(qk.adminStarterFeeds, saved);
     },
   });
 }

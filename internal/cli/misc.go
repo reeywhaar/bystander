@@ -35,7 +35,12 @@ func inviteCmd() *cobra.Command {
 				role = store.RoleUser
 			}
 
-			inv, token, err := st.CreateInvite(cmd.Context(), role, "", "")
+			// With the basic set, as an invitation made in the interface starts with.
+			feeds, err := st.StarterFeeds(cmd.Context())
+			if err != nil {
+				return err
+			}
+			inv, token, err := st.CreateInviteWithFeeds(cmd.Context(), role, "", "", feeds)
 			if err != nil {
 				return err
 			}

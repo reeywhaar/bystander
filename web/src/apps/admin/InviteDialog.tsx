@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import type { Role } from "@app/api/types";
 import { Alert } from "@app/components/ui/Alert";
@@ -8,6 +8,12 @@ import { Field } from "@app/components/ui/Field";
 import { Modal } from "@app/components/ui/Modal";
 import { Segmented } from "@app/components/ui/Segmented";
 import { useCreateInvite, useSmtp } from "@app/queries/hooks";
+
+import {
+  StarterChecklist,
+  chosenFeeds,
+  useStarterChoices,
+} from "@app/apps/admin/StarterFeeds";
 
 /**
  * Making an invitation: what kind of account, and how it reaches them.
@@ -43,6 +49,19 @@ export function InviteDialog({
   // of what makes an emailed invitation proof of that address.
   const [minted, setMinted] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  // What the new account will start out following, by address: the basic set until somebody
+  // changes it for this person. Null until the basic set has arrived to start from.
+  const { choices, basic } = useStarterChoices();
+  const [chosen, setChosen] = useState<Set<string> | null>(null);
+  // Whether the list is open. Closed it is one line — "12 feeds · Change" — because most
+  // invitations take the basic set as it is, and forty checkboxes are not the form for that.
+  const [picking, setPicking] = useState(false);
+
+  useEffect(() => {
+    if (open && basic && chosen === null) {
+      setChosen(new Set(basic.map((feed) => feed.feed_url)));
+    }
+  }, [open, basic, chosen]);
 
   const canSend = smtp.data?.configured ?? false;
   const done = minted !== null || sent !== null;
@@ -53,6 +72,8 @@ export function InviteDialog({
     setEmail("");
     setMinted(null);
     setSent(null);
+    setChosen(null);
+    setPicking(false);
     create.reset();
   }
 
@@ -64,7 +85,13 @@ export function InviteDialog({
   function submit(event: FormEvent) {
     event.preventDefault();
     create.mutate(
-      { role, email: byEmail ? email : "" },
+      {
+        role,
+        email: byEmail ? email : "",
+        // Left out if the list never loaded, which the server reads as the basic set — the
+        // same thing the list would have started from.
+        feeds: choices && chosen ? chosenFeeds(choices, chosen) : undefined,
+      },
       {
         onSuccess: (invite) => {
           if (invite.email) setSent(invite.email);
@@ -182,9 +209,46 @@ export function InviteDialog({
             </p>
           )}
 
+          {choices && chosen ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-sm font-medium text-ink">
+                  Start them with
+                </span>
+                <span className="text-sm text-ink-muted">
+                  {startingWith(chosenFeeds(choices, chosen).length)}
+                </span>
+                {choices.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setPicking((was) => !was)}
+                    aria-expanded={picking}
+                    className="text-sm text-accent underline-offset-2 hover:underline"
+                  >
+                    {picking ? "Done" : "Change"}
+                  </button>
+                ) : null}
+              </div>
+              {picking ? (
+                <StarterChecklist
+                  feeds={choices}
+                  chosen={chosen}
+                  onChange={setChosen}
+                  label="Feeds this account starts with"
+                />
+              ) : null}
+            </div>
+          ) : null}
+
           {create.error ? <Alert>{create.error.message}</Alert> : null}
         </form>
       )}
     </Modal>
   );
+}
+
+/** How many feeds an account will start out following, as a phrase. */
+function startingWith(count: number): string {
+  if (count === 0) return "no feeds — an empty page until they follow some";
+  return count === 1 ? "1 feed" : `${count} feeds`;
 }

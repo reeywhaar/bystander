@@ -45,6 +45,7 @@ export const qk = {
   /** Under one root, so refreshing the user list never discards the invitation list. */
   adminUsers: ["admin", "users"] as const,
   adminInvites: ["admin", "invites"] as const,
+  adminStarterFeeds: ["admin", "starter-feeds"] as const,
   adminSmtp: ["admin", "smtp"] as const,
   adminProxies: ["admin", "proxies"] as const,
   /** How the pictures on this instance are getting on. */

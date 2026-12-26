@@ -181,6 +181,40 @@ died by being unknown instead. What was being lost was the record, never the gua
 is that the link went to that inbox and nowhere else, which is why the API does not hand the
 link back for an invitation it sent. See [mail.md](mail.md#invitations).
 
+### `starter_feeds` and `invite_feeds`
+
+```sql
+CREATE TABLE starter_feeds (
+  feed_url  TEXT    NOT NULL PRIMARY KEY,
+  title     TEXT    NOT NULL DEFAULT '',
+  site_url  TEXT    NOT NULL DEFAULT '',
+  tag_paths TEXT    NOT NULL DEFAULT '[]',              -- JSON: [["Art","Design"], ["News"]]
+  position  INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE invite_feeds (
+  invite_id TEXT    NOT NULL REFERENCES invites(id) ON DELETE CASCADE,
+  feed_url  TEXT    NOT NULL,
+  title     TEXT    NOT NULL DEFAULT '',
+  site_url  TEXT    NOT NULL DEFAULT '',
+  tag_paths TEXT    NOT NULL DEFAULT '[]',
+  position  INTEGER NOT NULL,
+  PRIMARY KEY (invite_id, feed_url)
+) STRICT, WITHOUT ROWID;
+```
+
+What a newly invited account starts out following. `starter_feeds` is the instance's basic
+set; `invite_feeds` is what one invitation was made with — the basic set as it stood, changed
+for that person. Accepting subscribes the new account to its invitation's list, so changing the
+basic set later does not reach invitations already out, and a withdrawn invitation takes its
+list with it.
+
+A feed is held as its address, title, site and tag paths rather than as a `feeds` row, for two
+reasons. A feed nobody follows is swept, and the basic set must outlive that. And this is the
+shape an import takes, which is what accepting is. Tags are paths of names, not ids, because
+tags belong to whoever follows a feed and the account they are for does not exist yet; they are
+made for it, by name, when it does.
+
 ### `recovery_links`
 
 ```sql

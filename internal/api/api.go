@@ -184,6 +184,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/admin/invites", s.requireAdmin(s.listInvites))
 	mux.Handle("POST /api/admin/invites", s.requireAdmin(s.createInvite))
 	mux.Handle("DELETE /api/admin/invites/{id}", s.requireAdmin(s.deleteInvite))
+	mux.Handle("GET /api/admin/starter-feeds", s.requireAdmin(s.listStarterFeeds))
+	mux.Handle("PUT /api/admin/starter-feeds", s.requireAdmin(s.setStarterFeeds))
 	mux.Handle("GET /api/admin/smtp", s.requireAdmin(s.getSMTP))
 	mux.Handle("PUT /api/admin/smtp", s.requireAdmin(s.putSMTP))
 	mux.Handle("DELETE /api/admin/smtp", s.requireAdmin(s.deleteSMTP))

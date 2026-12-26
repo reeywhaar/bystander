@@ -2,7 +2,13 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import type { AdminInvite, SmtpConfig } from "@app/api/types";
+import type {
+  AdminInvite,
+  SmtpConfig,
+  StarterFeed,
+  Subscription,
+  Tag,
+} from "@app/api/types";
 import { renderWith } from "@app/test/harness";
 
 import { InviteDialog } from "@app/apps/admin/InviteDialog";
@@ -27,6 +33,7 @@ function invite(overrides: Partial<AdminInvite> = {}): AdminInvite {
     email: "",
     accepted_at: null,
     username: "",
+    feed_count: 0,
     ...overrides,
   };
 }
@@ -102,5 +109,102 @@ describe("InviteDialog", () => {
       await screen.findByText(/No mail relay is configured/),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+  });
+});
+
+const comics: StarterFeed = {
+  feed_url: "https://comics.example/feed",
+  title: "Comics Daily",
+  site_url: "",
+  tag_paths: [["Fun", "Comics"]],
+};
+
+function followed(url: string, title: string, tagIDs: string[]): Subscription {
+  return {
+    id: `s_${title}`,
+    feed_id: `f_${title}`,
+    url,
+    site_url: "",
+    title,
+    feed_title: title,
+    title_override: "",
+    note: "",
+    priority: 0,
+    tag_ids: tagIDs,
+    article_window: 0,
+    created_at: 0,
+    last_success_at: 0,
+    last_status: 200,
+    last_error: "",
+    last_error_body: "",
+    failure_count: 0,
+  } as Subscription;
+}
+
+const news: Tag = {
+  id: "t_news",
+  name: "News",
+  parent_id: null,
+  priority: 0,
+  created_at: 0,
+};
+
+/** With the basic set and the administrator's own feeds to choose from. */
+function openWithFeeds() {
+  return renderWith(<InviteDialog open onClose={() => {}} />, {
+    "GET /api/admin/smtp": { body: relay },
+    "POST /api/admin/invites": { body: invite({ url: "x" }) },
+    "GET /api/admin/starter-feeds": { body: [comics] },
+    "GET /api/feeds": {
+      body: [followed("https://news.example/rss", "World News", ["t_news"])],
+    },
+    "GET /api/tags": { body: [news] },
+  });
+}
+
+describe("InviteDialog, the feeds they start with", () => {
+  // The basic set unless somebody changes it, and it is what gets sent.
+  it("starts them with the basic set", async () => {
+    const { transport } = openWithFeeds();
+
+    expect(await screen.findByText("1 feed")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => {
+      const sent = transport.calls.find((c) => c.path === "/api/admin/invites");
+      expect(sent?.body).toEqual({ role: "user", email: "", feeds: [comics] });
+    });
+  });
+
+  // Changed for this person: anything the administrator follows can be added, filed as
+  // they file it, and anything in the basic set taken off.
+  it("lets one invitation start with something else", async () => {
+    const { transport } = openWithFeeds();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change" }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: /World News/ }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /Comics Daily/ }),
+    );
+    expect(screen.getByText("1 feed")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => {
+      const sent = transport.calls.find((c) => c.path === "/api/admin/invites");
+      expect(sent?.body).toEqual({
+        role: "user",
+        email: "",
+        feeds: [
+          {
+            feed_url: "https://news.example/rss",
+            title: "World News",
+            site_url: "",
+            tag_paths: [["News"]],
+          },
+        ],
+      });
+    });
   });
 });

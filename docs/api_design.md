@@ -474,9 +474,21 @@ GET    /api/admin/users                  [{id, username, role, created_at, disab
                                            last_seen_at}]
 PATCH  /api/admin/users/{id}             {disabled: bool}
 DELETE /api/admin/users/{id}
-GET    /api/admin/invites                [{id, role, created_at, expires_at, accepted_at, username}]
-POST   /api/admin/invites                {role} → {id, url, expires_at}
+GET    /api/admin/invites                [{id, role, created_at, expires_at, accepted_at, username,
+                                           feed_count}]
+POST   /api/admin/invites                {role, email?, feeds?} → {id, url, expires_at, feed_count}
 DELETE /api/admin/invites/{id}
+GET    /api/admin/starter-feeds          [{feed_url, title, site_url, tag_paths}]
+PUT    /api/admin/starter-feeds          {feeds: [...]} → the set as stored
+
+**Starter feeds** are what a newly invited account starts out following. The basic set is
+`/api/admin/starter-feeds`; an invitation is made with its own list, `feeds`, in the same shape.
+Leaving `feeds` out of `POST /api/admin/invites` means the basic set as it stands, and `[]`
+means none — two different requests. Accepting the invitation follows each feed for the new
+account exactly as an import would, making its tags by path, before the session is issued, so
+the first page they see already draws from them. A feed that will not subscribe is logged,
+not a reason to refuse the account. Changing the basic set never reaches an invitation already
+made: each keeps its list. `bystander invite` uses the basic set.
 
 GET    /api/admin/instance               {public_pages, public_indexing}
 PUT    /api/admin/instance               both, and turning public_pages off takes every

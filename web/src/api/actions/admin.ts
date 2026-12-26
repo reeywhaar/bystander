@@ -8,6 +8,7 @@ import type {
   Role,
   SmtpConfig,
   SmtpForm,
+  StarterFeed,
   User,
 } from "@app/api/types";
 
@@ -78,12 +79,35 @@ export function getAdminInvites(): ApiAction<AdminInvite[]> {
 export function postAdminInvites(
   role: Role,
   email = "",
+  feeds?: StarterFeed[],
 ): ApiAction<AdminInvite> {
   return createApiAction((d) =>
     d.call({
       method: "POST",
       path: "/api/admin/invites",
-      body: { role, email },
+      // Left out rather than sent empty when not given: absent is the basic set, and `[]` is
+      // an invitation that starts with nothing.
+      body: feeds === undefined ? { role, email } : { role, email, feeds },
+    }),
+  );
+}
+
+/** `GET /api/admin/starter-feeds` — the basic set every new invitation starts from. */
+export function getAdminStarterFeeds(): ApiAction<StarterFeed[]> {
+  return createApiAction((d) =>
+    d.call({ method: "GET", path: "/api/admin/starter-feeds" }),
+  );
+}
+
+/** `PUT /api/admin/starter-feeds` — replaces the basic set; answers with it as stored. */
+export function putAdminStarterFeeds(
+  feeds: StarterFeed[],
+): ApiAction<StarterFeed[]> {
+  return createApiAction((d) =>
+    d.call({
+      method: "PUT",
+      path: "/api/admin/starter-feeds",
+      body: { feeds },
     }),
   );
 }

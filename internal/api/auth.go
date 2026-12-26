@@ -159,6 +159,8 @@ func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) {
 		s.log.Warn("a recovery address moved to a new account that was invited at it",
 			"from", displaced, "to", p.ID)
 	}
+	// Before the session, so the first page they land on is already drawing from these.
+	s.startWithInvitedFeeds(r.Context(), p.ID)
 	if err := s.sessions.Issue(r.Context(), w, r, p.ID); err != nil {
 		s.fail(w, r, err)
 		return

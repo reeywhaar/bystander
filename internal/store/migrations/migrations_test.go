@@ -69,6 +69,7 @@ var released = []struct{ name, sha string }{
 	{"20261004113417_main_saved_read", "fdb23e6f6fbbc31b06134d43b0286ea1a567f2429cfabf4747abd12825111e3b"},
 	{"20261129031410_main_page_order", "69c04c6dd666939bc1acd1b45498b670c0a8c8a7d34d76bf8f4e21a5f4ded46a"},
 	{"20261226041858_main_principal_last_seen", "4c468322d0e340d3b4d2dc92f0a85c9596ab4afa3de5c8c4bb0a4e44d81396b5"},
+	{"20261226044650_main_starter_feeds", "220c2622f91b4e9aeff115dda8d8a22bcc330e52a8a5547b7ea05fcb2b3ac9ff"},
 }
 
 func all() []Migration {

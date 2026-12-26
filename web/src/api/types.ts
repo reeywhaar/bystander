@@ -454,6 +454,20 @@ export interface AdminInvite {
    * inbox and nowhere else.
    */
   url?: string;
+  /** How many feeds the account it makes will start out following. */
+  feed_count: number;
+}
+
+/**
+ * A feed a newly invited account starts out following: the feed, and the tags to file it under
+ * by name, each a path from the top. Names rather than ids, because the account they are for
+ * does not exist yet; its tags are made when it is.
+ */
+export interface StarterFeed {
+  feed_url: string;
+  title: string;
+  site_url: string;
+  tag_paths: string[][];
 }
 
 /** How a relay's connection is protected. There is no third option on purpose. */

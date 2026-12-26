@@ -161,10 +161,17 @@ type adminInviteBody struct {
 	// URL is present only for an invitation minted to be handed over, and only in the reply
 	// that minted it. An emailed one never carries it — see createInvite.
 	URL *string `json:"url,omitempty"`
+	// FeedCount is how many feeds the account it makes will start out following.
+	FeedCount int `json:"feed_count"`
 }
 
 func (s *Server) listInvites(w http.ResponseWriter, r *http.Request) {
 	invites, err := s.store.ListInvites(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	counts, err := s.store.InviteFeedCounts(r.Context())
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -178,6 +185,7 @@ func (s *Server) listInvites(w http.ResponseWriter, r *http.Request) {
 			CreatedAt: inv.CreatedAt.Unix(),
 			ExpiresAt: inv.ExpiresAt.Unix(),
 			Email:     inv.Email,
+			FeedCount: counts[inv.ID],
 		}
 		if inv.Accepted() {
 			at := inv.AcceptedAt.Unix()
@@ -197,6 +205,9 @@ type createInviteRequest struct {
 	Role string `json:"role"`
 	// Email sends the link there instead of handing it back. Empty mints a link to pass on.
 	Email string `json:"email"`
+	// Feeds are what the account it makes will start out following. Absent is the basic set
+	// as it stands; an empty list is none at all, which is a different request.
+	Feeds []starterFeedBody `json:"feeds"`
 }
 
 // createInvite mints a link, and either sends it or hands it over.
@@ -255,7 +266,19 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	inv, token, err := s.store.CreateInvite(r.Context(), role, caller.ID, body.Email)
+	var feeds []store.StarterFeed
+	if body.Feeds == nil {
+		basic, err := s.store.StarterFeeds(r.Context())
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		feeds = basic
+	} else {
+		feeds = storeStarterFeeds(body.Feeds)
+	}
+
+	inv, token, err := s.store.CreateInviteWithFeeds(r.Context(), role, caller.ID, body.Email, feeds)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -268,6 +291,7 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 		CreatedAt: inv.CreatedAt.Unix(),
 		ExpiresAt: inv.ExpiresAt.Unix(),
 		Email:     inv.Email,
+		FeedCount: len(feeds),
 	}
 
 	if relay == nil {

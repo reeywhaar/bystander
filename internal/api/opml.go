@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -319,11 +320,29 @@ func (s *Server) importFeeds(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	result, err := s.subscribeAll(r.Context(), p.ID, body.Feeds)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+
+	s.log.Info("imported a subscription list",
+		"principal", p.ID, "added", result.Added, "skipped", result.Skipped, "failed", len(result.Failed))
+	writeJSON(w, http.StatusOK, result)
+}
+
+// subscribeAll follows each of these feeds for one account, filing each under its tag paths and
+// making any tag that account does not have yet. What the import endpoint does with a list
+// somebody chose, and what accepting an invitation does with the list it was made with.
+//
+// A feed that cannot be followed is reported and the rest carry on; one already followed is
+// skipped. The error is for a store that will not answer at all, which is not about any feed.
+func (s *Server) subscribeAll(ctx context.Context, principalID string, feeds []importFeed) (importResult, error) {
 	result := importResult{Failed: []importFailure{}, Tags: []string{}}
 	created := map[string]bool{}
 
-	for _, wanted := range body.Feeds {
-		feed, err := s.store.UpsertFeed(r.Context(), wanted.FeedURL, wanted.Title, wanted.SiteURL)
+	for _, wanted := range feeds {
+		feed, err := s.store.UpsertFeed(ctx, wanted.FeedURL, wanted.Title, wanted.SiteURL)
 		if err != nil {
 			result.Failed = append(result.Failed, importFailure{FeedURL: wanted.FeedURL, Error: err.Error()})
 			continue
@@ -331,12 +350,11 @@ func (s *Server) importFeeds(w http.ResponseWriter, r *http.Request) {
 
 		tagIDs := make([]string, 0, len(wanted.TagPaths))
 		for _, path := range wanted.TagPaths {
-			before, err := s.store.TagByPath(r.Context(), p.ID, path)
+			before, err := s.store.TagByPath(ctx, principalID, path)
 			if err != nil {
-				s.fail(w, r, err)
-				return
+				return result, err
 			}
-			tag, err := s.store.EnsureTagPath(r.Context(), p.ID, path)
+			tag, err := s.store.EnsureTagPath(ctx, principalID, path)
 			if err != nil {
 				result.Failed = append(result.Failed, importFailure{FeedURL: wanted.FeedURL, Error: err.Error()})
 				continue
@@ -367,7 +385,7 @@ func (s *Server) importFeeds(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if _, err := s.store.Subscribe(r.Context(), p.ID, feed.ID, priority, window, tagIDs); err != nil {
+		if _, err := s.store.Subscribe(ctx, principalID, feed.ID, priority, window, tagIDs); err != nil {
 			// Already following it is the ordinary outcome of importing a list twice, and
 			// is not a failure worth reporting as one.
 			if errors.Is(err, store.ErrConflict) {
@@ -379,8 +397,5 @@ func (s *Server) importFeeds(w http.ResponseWriter, r *http.Request) {
 		}
 		result.Added++
 	}
-
-	s.log.Info("imported a subscription list",
-		"principal", p.ID, "added", result.Added, "skipped", result.Skipped, "failed", len(result.Failed))
-	writeJSON(w, http.StatusOK, result)
+	return result, nil
 }
