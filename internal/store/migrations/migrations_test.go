@@ -10,12 +10,13 @@ import (
 	"testing"
 )
 
-// releasedMigrations is every migration that has ever shipped, by name and by the sha256 of the file
-// that declares it.
+// releasedMigrations is every migration that has ever shipped, by name and by the sha256 of
+// the file that declares it.
 //
-// In the order they shipped, which is the order their names sort in. Nothing reads it that
-// way — the tests below treat it as a set — but it is a ledger of what has gone out, and a
-// ledger out of order is one nobody can scan for the entry they are looking for.
+// In the order they shipped, which has to be the order their names sort in, and
+// TestNewMigrationsSortAfterReleasedOnes holds it to that. A new line goes at the end and stays
+// there. One that fails for sorting too early is a migration to rename, never a line to move
+// up: moved, it passes, and breaks every database that applied the ones it was moved above.
 //
 // This is what turns "never edit a released migration" from a comment into something the
 // build enforces. Every deployment past a given migration has already recorded it as
@@ -198,7 +199,8 @@ func outOfOrder(ledger []string) []string {
 		if prev := last[database]; prev != "" && name <= prev {
 			problems = append(problems, fmt.Sprintf(
 				"%s is listed after %s but sorts before it; a database that applied %s would re-run it "+
-					"and skip %s. Name it from a later UTC reading", name, prev, prev, name))
+					"and skip %s. Rename the migration from a later UTC reading; do not move its line up, "+
+					"which passes this test and still breaks that database", name, prev, prev, name))
 		}
 		last[database] = name
 	}

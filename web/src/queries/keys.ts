@@ -42,10 +42,10 @@ export const qk = {
   pages: ["pages"] as const,
   page: (id: string) => ["pages", id] as const,
 
-  /** Under one root, so refreshing the user list never discards the invitation list. */
   /** Your passkeys, for the account page. */
   passkeys: ["passkeys"] as const,
 
+  /** Under one root, so refreshing the user list never discards the invitation list. */
   adminUsers: ["admin", "users"] as const,
   adminInvites: ["admin", "invites"] as const,
   adminStarterFeeds: ["admin", "starter-feeds"] as const,

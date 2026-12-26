@@ -239,7 +239,7 @@ func (s *Server) acceptRecovery(w http.ResponseWriter, r *http.Request) {
 }
 
 // publicInstanceBody is what a stranger at the front door is allowed to know about this
-// instance. One field so far, and it is here because the login form needs it.
+// instance: what the sign-in form needs to know before it offers something.
 type publicInstanceBody struct {
 	// Recovery is whether somebody who has forgotten their password can be mailed a link.
 	//
