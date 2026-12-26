@@ -7,6 +7,7 @@ import { Alert } from "@app/components/ui/Alert";
 import { Button } from "@app/components/ui/Button";
 import { Field } from "@app/components/ui/Field";
 import { Modal } from "@app/components/ui/Modal";
+import { usePasskeySignIn } from "@app/lib/usePasskeySignIn";
 import { qk } from "@app/queries/keys";
 
 /**
@@ -29,8 +30,14 @@ import { qk } from "@app/queries/keys";
 export function SignInDialog({
   open,
   onClose,
+  note,
 }: {
   open: boolean;
+  /**
+   * What signing in here is for, where that is not obvious. The caller's, because the callers
+   * do different things afterwards and one sentence cannot be true of both.
+   */
+  note?: string;
   /**
    * Called with true when somebody actually signed in, and false when they gave up.
    *
@@ -40,8 +47,8 @@ export function SignInDialog({
   onClose: (signedIn?: boolean) => void;
 }) {
   const callApi = useApiCall();
-  // Whether this instance can mail somebody a way back into their account, asked only once
-  // the dialog is open. Both callers mount this permanently and toggle `open`, so without
+  // Whether this instance can mail somebody a way back into their account, and whether it
+  // takes passkeys, asked only once the dialog is open. Both callers mount this permanently and toggle `open`, so without
   // the gate every stranger arriving at a published page would pay for a question nobody
   // has asked yet.
   const instance = useQuery({
@@ -54,9 +61,17 @@ export function SignInDialog({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Only while open. Closing withdraws whatever the device was being asked for, so a prompt
+  // does not outlive the dialog that raised it.
+  const passkey = usePasskeySignIn({
+    offered: open && (instance.data?.passkeys ?? false),
+    onSignedIn: () => onClose(true),
+  });
+  const shown = error ?? passkey.error;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    await passkey.stop();
     setBusy(true);
     setError(null);
     try {
@@ -88,7 +103,7 @@ export function SignInDialog({
             type="submit"
             form="sign-in"
             variant="primary"
-            disabled={busy}
+            disabled={busy || passkey.waiting}
           >
             {busy ? "Signing in…" : "Sign in"}
           </Button>
@@ -100,17 +115,14 @@ export function SignInDialog({
         onSubmit={(event) => void submit(event)}
         className="flex flex-col gap-4"
       >
-        <p className="text-sm text-ink-muted">
-          You will stay on this page. Signing in is only so that what you read
-          here counts as read.
-        </p>
+        {note ? <p className="text-sm text-ink-muted">{note}</p> : null}
 
-        {error ? <Alert>{error}</Alert> : null}
+        {shown ? <Alert>{shown}</Alert> : null}
 
         <Field
           label="Name"
           value={username}
-          autoComplete="username"
+          autoComplete={passkey.autoComplete}
           autoFocus
           required
           onChange={(event) => setUsername(event.target.value)}
@@ -135,6 +147,20 @@ export function SignInDialog({
               Forgotten your password?
             </a>
           </p>
+        ) : null}
+
+        {passkey.available ? (
+          <Button
+            disabled={busy || passkey.waiting}
+            onClick={() => {
+              setError(null);
+              void passkey.start();
+            }}
+          >
+            {passkey.waiting
+              ? "Waiting for your device…"
+              : "Sign in with a passkey"}
+          </Button>
         ) : null}
       </form>
     </Modal>

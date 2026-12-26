@@ -176,6 +176,7 @@ function PublicPage({ person, page }: { person: string; page: string }) {
 
       <SignInDialog
         open={signingIn}
+        note="You will stay on this page. Signing in is only so that what you read here counts as read."
         onClose={(signedIn) => {
           setSigningIn(false);
           // Everything on screen depends on who is looking: the masthead, and whether the
