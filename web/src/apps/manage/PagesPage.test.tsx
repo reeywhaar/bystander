@@ -145,6 +145,12 @@ describe("PagesPage, arranging the tabs", () => {
         } as DOMRect;
       },
     );
+    // The server answers with the pages in the order it stored, and the strip is drawn from
+    // that answer. Scripted to the order this drag makes: left at the keyboard test's order,
+    // the answer could land before the check below and redraw the strip in another order.
+    transport.recording["PUT /api/pages/order"] = {
+      body: [main, comics, tech, culture],
+    };
 
     const tab = screen.getByRole("button", { name: "Tech" });
     fireEvent.pointerDown(tab, {
